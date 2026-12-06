@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+﻿using DSPCalculator.Compatibility;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,6 +32,8 @@ namespace DSPCalculator.Logic
 
             Array.Clear(__instance.indexArray, 0, __instance.indexArray.Length);
             Array.Clear(__instance.protoArray, 0, __instance.protoArray.Length);
+            int columnCount = CompatManager.GB ? 17 : 14;
+            int rowCount = CompatManager.GB ? 7 : 8;
             IconSet iconSet = GameMain.iconSet;
             List<NormalizedRecipe> recipes = CalcDB.itemDict[itemId].recipes;
             for (int i = 0; i < recipes.Count; i++)
@@ -41,9 +44,9 @@ namespace DSPCalculator.Logic
                     int num = recipeProto.GridIndex / 1000;
                     int num2 = (recipeProto.GridIndex - num * 1000) / 100 - 1;
                     int num3 = recipeProto.GridIndex % 100 - 1;
-                    if (num2 >= 0 && num3 >= 0 && num2 < 8 && num3 < 14)
+                    if (num2 >= 0 && num3 >= 0 && num2 < rowCount && num3 < columnCount)
                     {
-                        int num4 = num2 * 14 + num3;
+                        int num4 = num2 * columnCount + num3;
                         if (num4 >= 0 && num4 < __instance.indexArray.Length && num == __instance.currentType)
                         {
                             __instance.indexArray[num4] = iconSet.recipeIconIndex[recipeProto.ID];
