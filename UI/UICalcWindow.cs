@@ -1733,7 +1733,7 @@ namespace DSPCalculator.UI
                 {
                     if (solution.targets[0].itemId > 0)
                     {
-                        targetProductIcon.sprite = LDB.items.Select(solution.targets[0].itemId)?.iconSprite;
+                        targetProductIcon.sprite = PowerGenDB.GetItemSprite(solution.targets[0].itemId);
                         targetProductIconUIBtn.tips.corner = 3;
                         targetProductIconUIBtn.tips.itemId = solution.targets[0].itemId;
                         targetProductIconUIBtn.tips.delay = 0.1f;

@@ -122,7 +122,7 @@ namespace DSPCalculator.UI
             targetProductIconUIBtn = targetProductIconObj.GetComponent<UIButton>();
             if (itemId > 0)
             {
-                targetProductIcon.sprite = LDB.items.Select(itemId)?.iconSprite;
+                targetProductIcon.sprite = PowerGenDB.GetItemSprite(itemId);
                 targetProductIconUIBtn.tips.itemId = itemId;
             }
             else

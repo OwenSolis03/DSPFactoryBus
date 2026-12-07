@@ -134,7 +134,7 @@ namespace DSPCalculator.UI
                 bool mainRecipeActive = itemNode.mainRecipe != null && itemNode.mainRecipe.count > 0.001f;
 
                 // 设置产物图标和tip
-                iconObj.GetComponent<Image>().sprite = LDB.items.Select(itemId)?.iconSprite;
+                iconObj.GetComponent<Image>().sprite = PowerGenDB.GetItemSprite(itemId);
                 iconObj.GetComponent<UIButton>().tips.itemId = itemId;
                 iconObj.GetComponent<UIButton>().tips.corner = 3;
                 iconObj.GetComponent<UIButton>().tips.delay = 0.1f;
@@ -416,7 +416,7 @@ namespace DSPCalculator.UI
                         GameObject recipeItem = GameObject.Instantiate(UICalcWindow.iconObj_ButtonTip, recipeGroupObj.transform); // 使用有tip版本
                         recipeItem.GetComponent<RectTransform>().anchoredPosition3D = new Vector3(posX, 0, 0);
                         recipeItem.GetComponent<RectTransform>().sizeDelta = new Vector2(iconSize, iconSize);
-                        recipeItem.GetComponent<Image>().sprite = LDB.items.Select(recipeProto.Results[i]).iconSprite;
+                        recipeItem.GetComponent<Image>().sprite = PowerGenDB.GetItemSprite(recipeProto.Results[i]);
                         recipeItem.transform.Find("count").GetComponent<Text>().text = recipeProto.ResultCounts[i].ToString();
                         recipeItem.transform.Find("count").gameObject.SetActive(true); // 有tip的图标才需要，因为之前隐藏这个了
                         recipeItem.GetComponent<UIButton>().tips.itemId = recipeProto.Results[i]; // 有tip的图标才能写

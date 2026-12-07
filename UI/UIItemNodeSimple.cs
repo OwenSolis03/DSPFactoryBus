@@ -117,7 +117,7 @@ namespace DSPCalculator.UI
                 bool mainRecipeActive = itemNode.mainRecipe != null && itemNode.mainRecipe.count > 0.001f;
 
                 // 设置产物图标和tip
-                iconObj.GetComponent<Image>().sprite = LDB.items.Select(itemId)?.iconSprite;
+                iconObj.GetComponent<Image>().sprite = PowerGenDB.GetItemSprite(itemId);
                 iconObj.GetComponent<UIButton>().tips.itemId = itemId;
                 iconObj.GetComponent<UIButton>().tips.corner = 3;
                 iconObj.GetComponent<UIButton>().tips.delay = 0.1f;

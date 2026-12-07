@@ -32,6 +32,21 @@ namespace DSPCalculator.Logic
             return PowerGeneratorIds.Contains(buildingItemId);
         }
 
+        public static Sprite GetPowerIconSprite()
+        {
+            return LDB.items.Select(ThermalPlantId)?.iconSprite
+                ?? LDB.items.Select(2207)?.iconSprite;
+        }
+
+        public static Sprite GetItemSprite(int itemId)
+        {
+            if (itemId == PowerMWItemId)
+            {
+                return GetPowerIconSprite();
+            }
+            return LDB.items.Select(itemId)?.iconSprite;
+        }
+
         public static ItemProto GetVirtualPowerItem()
         {
             if (_virtualPowerItem != null)
