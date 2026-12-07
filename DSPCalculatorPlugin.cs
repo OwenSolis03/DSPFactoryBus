@@ -54,6 +54,12 @@ namespace DSPCalculator
         public static ConfigEntry<bool> OnlyCountUnfinishedFacilities;
         public static ConfigEntry<string> DefaultNewWindowData;
         public static ConfigEntry<bool> DefaultLinearSolver;
+        public static ConfigEntry<bool> EnableCleanBus;
+        public static ConfigEntry<int> CleanBusBlockVerticalGap;
+        public static ConfigEntry<int> CleanBusLaneSpacing;
+        public static ConfigEntry<bool> CleanBusDynamicSegmentBeltTiers;
+        public static ConfigEntry<int> CleanBusMaxBeltTier;
+        public static ConfigEntry<int> CleanBusMaxSorterTier;
 
         //public static ConfigEntry<bool> assemblerNumberKMG; // 生产设施是否用使用最大千分位符号
         //public static ConfigEntry<int> assemblerNumberDecimalPlaces; // 生产设施数量显示的小数位数，-1表示默认3位有效数字，正数表示恒定保留x位小数
@@ -79,6 +85,12 @@ namespace DSPCalculator
             OnlyCountUnfinishedFacilities = Config.Bind<bool>("config", "OnlyCountUnfinishedFacilities", false, "如果设置为true，一旦你将某个物品产出勾选为已完成，其需求的生产设施将不再被计入右侧面板的生产设施需求总数。If set to true, once you check an item as finished, its required production facilities will no longer be included in the total production facility demand on the right panel.");
             DefaultNewWindowData = Config.Bind<string>("config", "DefaultNewWindowData", "", "不要编辑此项内容，除非你知道你在做什么。Never Edit this unless you know what you are doing.");
             DefaultLinearSolver = Config.Bind<bool>("config", "DefaultLinearSolver", false, "新打开的计算器窗口默认使用的求解算法。true为线性规划算法，false为有向图算法。The default solver algorithm for newly opened calculator windows. true for Linear Programming, false for Directed Graph. ");
+            EnableCleanBus = Config.Bind<bool>("CleanBus", "EnableCleanBus", true, "Use the DSPFactoryBus Main Bus + Splitter/Merger blueprint generator instead of the default blackbox vertical-pillar layout. Hold Alt while clicking Generate to temporarily use the classic generator.");
+            CleanBusBlockVerticalGap = Config.Bind<int>("CleanBus", "BlockVerticalGap", 0, "Empty vertical tiles between stacked production blocks (0 = tightest clean packing).");
+            CleanBusLaneSpacing = Config.Bind<int>("CleanBus", "BusLaneSpacing", 3, "Horizontal tile spacing between Main Bus lanes (minimum 3 so 3x3 splitters never overlap).");
+            CleanBusDynamicSegmentBeltTiers = Config.Bind<bool>("CleanBus", "DynamicSegmentBeltTiers", true, "Automatically step belt tiers up/down after every splitter and merger based on exact per-segment flow (e.g. Mk.II 12/s -> Mk.I 6/s).");
+            CleanBusMaxBeltTier = Config.Bind<int>("CleanBus", "MaxBeltTier", 0, "Cap maximum conveyor belt tier: 0 = Auto (current tech/settings), 1 = Mk.I (6/s), 2 = Mk.II (12/s), 3 = Mk.III (30/s).");
+            CleanBusMaxSorterTier = Config.Bind<int>("CleanBus", "MaxSorterTier", 0, "Cap maximum sorter tier: 0 = Auto (current tech/settings), 1 = Mk.I, 2 = Mk.II, 3 = Mk.III, 4 = Pile Sorter.");
 
             Harmony.CreateAndPatchAll(typeof(DSPCalculatorPlugin));
             Harmony.CreateAndPatchAll(typeof(RecipePickerPatcher));

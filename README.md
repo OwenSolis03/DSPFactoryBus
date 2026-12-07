@@ -1,3 +1,17 @@
+# DSPFactoryBus
+
+A fork of [jinxOAO/DSPCalculator](https://github.com/jinxOAO/DSPCalculator) that replaces the experimental blackbox blueprint generator (which used vertical belt-pillar exploits and diagonal flying belts) with a **clean, ordered Main Bus + Splitter/Merger blueprint generator**.
+
+### What's New in DSPFactoryBus
+- **Topological Main Bus Layout:** Production blocks are ordered bottom-to-top following the real dependency flow (raw smelting → intermediates → final products & labs).
+- **2-Layer Cross Splitters & Pure Belt Turns:** Splitters/Mergers are placed only where an actual split or merge occurs. 1-to-1 endpoints use flat `z = 0` 90° turns or smooth 2-tile elevated belt ramp turns (`z = 0 → 0.5 → 1`), with **zero vertical pillar exploits** and **zero diagonal belts** (no Vertical Construction tech required).
+- **Column Reuse (Interval Packing):** Short-lived intermediate items share bus columns when their vertical lifetimes do not overlap, keeping the bus narrow and compact.
+- **Multi-Belt Auto-Splitting:** Large recipes and high-throughput raw materials (e.g., 4,800 Stone/min → 80 Smelters) automatically split into balanced parallel blocks and parallel bus lanes instead of aborting.
+- **Dynamic Per-Segment Belt Tiering:** Automatically steps belt tiers up/down after every splitter and merger based on exact segment flow (e.g., Mk.II 12/s stepping down to Mk.I 6/s after a split), plus optional `MaxBeltTier` / `MaxSorterTier` config caps.
+- **Trimmed Block Belts & Clean PLS Rows:** Unused leading/trailing belt stubs on production blocks are trimmed flush to the sorters. Hold **Shift** to include neat Input/Output PLS rows; hold **Alt** to temporarily fall back to the classic generator.
+
+---
+
 # DSP Calculator  量化计算器
 
 - Press 'Q' to open the calculator.
