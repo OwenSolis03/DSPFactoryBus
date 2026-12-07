@@ -250,8 +250,8 @@ namespace DSPCalculator.Bp
                 var sorterOffsets = new List<int>(slotCount);
                 var yDir = new List<int>(slotCount);
 
-                int bestSouthSlot = 0;
-                float bestSouthScore = float.MaxValue;
+                int bestNorthSlot = 0;
+                float bestNorthScore = float.MaxValue;
                 int actualDistBottom = spec.distBottom;
                 int actualDistTop = spec.distTop;
 
@@ -271,12 +271,13 @@ namespace DSPCalculator.Bp
 
                     if (dir != 0)
                     {
-                        // Prefer South-facing (dir == -1) slot closest to center X
-                        float score = (dir < 0 ? 0f : 100f) + System.Math.Abs(p.x);
-                        if (score < bestSouthScore)
+                        // normIndex == 0 places the belt on the North (+Y) side (centerY + centerDistanceTop),
+                        // so pick the North-facing (dir > 0) slot closest to center X!
+                        float score = (dir > 0 ? 0f : 100f) + System.Math.Abs(p.x);
+                        if (score < bestNorthScore)
                         {
-                            bestSouthScore = score;
-                            bestSouthSlot = s;
+                            bestNorthScore = score;
+                            bestNorthSlot = s;
                         }
                     }
                 }
@@ -290,8 +291,8 @@ namespace DSPCalculator.Bp
                     slotConnectBeltXPositions = xPos,
                     slotConnectBeltSorterOffsets = sorterOffsets,
                     slotYDirection = yDir,
-                    cargoNormIndex2SlotMap_FirstRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
-                    cargoNormIndex2SlotMap_SecondRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
+                    cargoNormIndex2SlotMap_FirstRow = new List<int> { bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot },
+                    cargoNormIndex2SlotMap_SecondRow = new List<int> { bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot, bestNorthSlot },
                     vanillaRecipeType = ERecipeType.Assemble,
                     height = actualDistBottom + actualDistTop + 1
                 };
