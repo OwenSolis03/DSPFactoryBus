@@ -101,7 +101,7 @@ namespace DSPCalculator.Logic
             });
 
             int[] generatorIds = new int[] { ThermalPlantId, MiniFusionPlantId, ArtificialStarId };
-            int nextRecipeId = -1000;
+            int nextRecipeId = 99000; // Must be > 0 so SolutionTree & LP solver honor user recipeID overrides!
 
             foreach (int genId in generatorIds)
             {
@@ -142,7 +142,7 @@ namespace DSPCalculator.Logic
 
                     RecipeProto rp = new RecipeProto
                     {
-                        ID = nextRecipeId--,
+                        ID = nextRecipeId++,
                         Name = $"{genItem.name}: {fuel.name}",
                         Items = new int[] { fuel.ID },
                         ItemCounts = new int[] { fuelCount },
