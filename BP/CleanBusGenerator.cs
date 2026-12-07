@@ -431,10 +431,12 @@ namespace DSPCalculator.Bp
             int blockGap = Math.Max(0, DSPCalculatorPlugin.CleanBusBlockVerticalGap.Value);
             int laneSpacing = Math.Max(3, DSPCalculatorPlugin.CleanBusLaneSpacing.Value);
 
-            // 2. Collect ports per block and assign compact vertical bands + 2-tile spaced tap Ys
+            // 2. Collect ports per block and assign compact vertical bands + spaced tap Ys
+            //    (>= 2 tiles between different items; >= 3 tiles between two ports of the SAME item, e.g. X-Ray Cracking H2 loop!)
             int currentY = 0;
             int minNextTapY = int.MinValue;
             int maxNeededJogCols = 0;
+            Dictionary<int, int> lastTapYByItem = new Dictionary<int, int>();
 
             foreach (PlacedBlock block in blocks)
             {
@@ -453,7 +455,15 @@ namespace DSPCalculator.Bp
                 int tapStartY = Math.Max(centeredTapStart, minNextTapY);
                 for (int i = 0; i < k; i++)
                 {
-                    block.Ports[i].TapY = tapStartY + i * TapSpacing;
+                    BlockPort p = block.Ports[i];
+                    int y = (i == 0) ? tapStartY : block.Ports[i - 1].TapY + TapSpacing;
+                    if (lastTapYByItem.TryGetValue(p.ItemId, out int prevSameItemY))
+                    {
+                        // Two events on the SAME bus lane need >= 3 tiles so 3x3 splitters never overlap
+                        y = Math.Max(y, prevSameItemY + 3);
+                    }
+                    p.TapY = y;
+                    lastTapYByItem[p.ItemId] = y;
                 }
                 if (k > 0)
                 {
@@ -1043,6 +1053,13 @@ namespace DSPCalculator.Bp
                     lane.IsExternalInput = itemNeedsExtIn && (lProd < 1e-3 || lCons > lProd + 1e-3 || itemLanes.Count == 1);
                     lane.IsExternalOutput = itemNeedsExtOut && (lCons < 1e-3 || lProd > lCons + 1e-3 || itemLanes.Count == 1);
 
+                    // Prevent dangling 1-event lanes (e.g. lonely byproduct or unmatched consumer)
+                    if (lane.Events.Count == 1 && !lane.IsExternalInput && !lane.IsExternalOutput)
+                    {
+                        if (lane.Events[0].IsSource) lane.IsExternalOutput = true;
+                        else lane.IsExternalInput = true;
+                    }
+
                     double lanePeak = Math.Max(lProd, lCons);
                     lane.BeltItemId = PickBeltForFlow(solution, lanePeak, highestBeltId);
 
@@ -1311,9 +1328,16 @@ namespace DSPCalculator.Bp
                 for (int k = 0; k <= i; k++) if (lane.Events[k].IsSink) { sinkBelow = true; break; }
 
                 bool flowNorth;
-                if (sourceBelow && sinkAbove) flowNorth = true;
-                else if (sourceAbove && sinkBelow) flowNorth = false;
-                else continue;
+                if (cumulativeFlow > 1e-3 && sourceBelow && sinkAbove)
+                    flowNorth = true;
+                else if (cumulativeFlow < -1e-3 && sourceAbove && sinkBelow)
+                    flowNorth = false;
+                else if (sourceBelow && sinkAbove)
+                    flowNorth = true;
+                else if (sourceAbove && sinkBelow)
+                    flowNorth = false;
+                else
+                    continue;
 
                 // Exact flow rate through this segment (after previous splitters/mergers!)
                 double segFlow = Math.Abs(cumulativeFlow);
