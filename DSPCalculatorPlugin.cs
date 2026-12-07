@@ -133,7 +133,7 @@ namespace DSPCalculator
 
 
         [HarmonyPostfix]
-        [HarmonyPatch(typeof(ItemProtoSet), "Select")]
+        [HarmonyPatch(typeof(ProtoSet<ItemProto>), "Select")]
         public static void VirtualPowerItemSelect(int id, ref ItemProto __result)
         {
             if (__result == null && id == PowerGenDB.PowerMWItemId)
