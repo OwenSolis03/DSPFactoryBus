@@ -315,11 +315,15 @@ namespace DSPCalculator.UI
                         recipeChangeButtonObj.GetComponent<UIButton>().tips.tipTitle = "更改配方标题".Translate();
                         recipeChangeButtonObj.GetComponent<UIButton>().tips.tipText = "更改配方说明".Translate();
                         recipeChangeButtonObj.GetComponent<UIButton>().tips.corner = 3;
-                        if (DSPCalculatorPlugin.ClickToSwitchRecipeMode.Value || itemId == PowerGenDB.PowerMWItemId)
+                        if (DSPCalculatorPlugin.ClickToSwitchRecipeMode.Value ||
+                            itemId == PowerGenDB.PowerMWItemId ||
+                            itemId == ResearchHashDB.HashSecItemId)
                         {
                             recipeChangeButtonObj.GetComponent<UIButton>().tips.tipText = itemId == PowerGenDB.PowerMWItemId
                                 ? "Click to cycle power plant & fuel (Energetic Graphite, Coal, Hydrogen, Deuteron Rod, Antimatter Rod...)."
-                                : "切换配方说明".Translate();
+                                : (itemId == ResearchHashDB.HashSecItemId
+                                    ? "Click to cycle Matrix color (White, Blue, Red, Yellow, Purple, Green)."
+                                    : "切换配方说明".Translate());
                             recipeChangeButtonObj.GetComponent<UIButton>().tips.corner = 9;
                         }
                         recipeChangeButtonObj.GetComponent<UIButton>().tips.width = 200;
@@ -837,7 +841,9 @@ namespace DSPCalculator.UI
 
         public void OnRecipeChangeButtonClick()
         {
-            if ((DSPCalculatorPlugin.ClickToSwitchRecipeMode.Value || itemNode.itemId == PowerGenDB.PowerMWItemId) && double.TryParse(parentCalcWindow.speedInputObj.GetComponent<InputField>().text, out _))
+            if ((DSPCalculatorPlugin.ClickToSwitchRecipeMode.Value ||
+                itemNode.itemId == PowerGenDB.PowerMWItemId ||
+                itemNode.itemId == ResearchHashDB.HashSecItemId) && double.TryParse(parentCalcWindow.speedInputObj.GetComponent<InputField>().text, out _))
             {
                 if (itemNode.mainRecipe != null && CalcDB.itemDict.ContainsKey(itemNode.itemId))
                 {

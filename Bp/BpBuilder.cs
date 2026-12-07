@@ -283,10 +283,19 @@ namespace DSPCalculator.Bp
                 if (i > 0)
                     b.inputObj = list.Last();
                 b.itemId = (short)itemId;
-                b.recipeId = recipeId;
-                b.modelIndex = (short)prefabDesc.modelIndex;
-                int incSign = isInc ? 0 : 1;
-                b.parameters = new int[] { 1, incSign }; // 1,0为制造，2,0为科研
+                if (DSPCalculator.Logic.ResearchHashDB.IsHashRecipe(recipeId))
+                {
+                    b.recipeId = 0;
+                    b.modelIndex = (short)prefabDesc.modelIndex;
+                    b.parameters = new int[] { 2, 0 }; // Research Mode (Hash/s)
+                }
+                else
+                {
+                    b.recipeId = recipeId;
+                    b.modelIndex = (short)prefabDesc.modelIndex;
+                    int incSign = isInc ? 0 : 1;
+                    b.parameters = new int[] { 1, incSign }; // 1,0为制造，2,0为科研
+                }
                 b.inputFromSlot = BpDB.assemblerInfos[itemId].inputFromSlot;
                 b.inputToSlot = BpDB.assemblerInfos[itemId].inputToSlot;
                 b.outputFromSlot = BpDB.assemblerInfos[itemId].outputFromSlot;
@@ -297,6 +306,113 @@ namespace DSPCalculator.Bp
                     groundLevelIndex = b.index;
             }
             return groundLevelIndex;
+        }
+
+        /// <summary>
+        /// Places a Storage Mk.I (2101) buffer box at (storageX, storageY) alongside a ground belt at beltY,
+        /// connecting 1 input sorter and 1 output sorter to its North-facing slots so science production
+        /// keeps running even when research pauses.
+        /// </summary>
+        public static void AddScienceStorageBuffer(this BpProcessor processor, int storageX, int storageY, int beltY, int sorterItemId)
+        {
+            ItemProto storageItem = LDB.items.Select(DSPCalculator.Logic.ResearchHashDB.StorageMk1Id);
+            PrefabDesc desc = storageItem?.prefabDesc;
+            if (storageItem == null || desc == null || desc.slotPoses == null) return;
+
+            BlueprintBuilding box = new BlueprintBuilding
+            {
+                index = processor.buildings.Count,
+                areaIndex = 0,
+                localOffset_x = storageX,
+                localOffset_y = storageY,
+                localOffset_z = 0f,
+                localOffset_x2 = storageX,
+                localOffset_y2 = storageY,
+                localOffset_z2 = 0f,
+                yaw = 0f,
+                yaw2 = 0f,
+                itemId = (short)DSPCalculator.Logic.ResearchHashDB.StorageMk1Id,
+                modelIndex = (short)desc.modelIndex,
+                parameters = new int[0]
+            };
+            processor.buildings.Add(box);
+
+            // Pick 2 North-facing slots (z > 0.2f), leftmost for input, rightmost for output
+            List<int> northSlots = new List<int>();
+            for (int s = 0; s < desc.slotPoses.Length; s++)
+            {
+                if (desc.slotPoses[s].position.z > 0.2f)
+                    northSlots.Add(s);
+            }
+            if (northSlots.Count < 2) return;
+            northSlots.Sort((a, b) => desc.slotPoses[a].position.x.CompareTo(desc.slotPoses[b].position.x));
+
+            int inSlot = northSlots[0];
+            int outSlot = northSlots[northSlots.Count - 1];
+
+            int inBeltX = storageX + (int)Math.Round(desc.slotPoses[inSlot].position.x * 0.8f);
+            int outBeltX = storageX + (int)Math.Round(desc.slotPoses[outSlot].position.x * 0.8f);
+
+            int inBeltIdx = processor.gridMap.GetBuilding(inBeltX, beltY);
+            int outBeltIdx = processor.gridMap.GetBuilding(outBeltX, beltY);
+
+            int dist = Math.Max(1, Math.Abs(beltY - (storageY + 1)));
+
+            if (inBeltIdx >= 0)
+            {
+                AddDirectSorter(processor.buildings, sorterItemId, dist, inBeltIdx, box.index, -1, inSlot, 180f, desc);
+            }
+            if (outBeltIdx >= 0)
+            {
+                AddDirectSorter(processor.buildings, sorterItemId, dist, box.index, outBeltIdx, outSlot, -1, 0f, desc);
+            }
+        }
+
+        private static void AddDirectSorter(
+            List<BlueprintBuilding> buildings,
+            int sorterItemId,
+            int distance,
+            int fromIdx,
+            int toIdx,
+            int fromSlot,
+            int toSlot,
+            float yaw,
+            PrefabDesc boxDesc)
+        {
+            BlueprintBuilding fromB = buildings[fromIdx];
+            BlueprintBuilding toB = buildings[toIdx];
+
+            float x1 = fromSlot >= 0 ? fromB.localOffset_x + boxDesc.slotPoses[fromSlot].position.x * 0.8f : fromB.localOffset_x;
+            float y1 = fromSlot >= 0 ? fromB.localOffset_y + boxDesc.slotPoses[fromSlot].position.z * 0.8f : fromB.localOffset_y;
+            float x2 = toSlot >= 0 ? toB.localOffset_x + boxDesc.slotPoses[toSlot].position.x * 0.8f : toB.localOffset_x;
+            float y2 = toSlot >= 0 ? toB.localOffset_y + boxDesc.slotPoses[toSlot].position.z * 0.8f : toB.localOffset_y;
+
+            if (fromSlot >= 0 && toSlot < 0) x2 = x1;
+            else if (fromSlot < 0 && toSlot >= 0) x1 = x2;
+
+            BlueprintBuilding s = new BlueprintBuilding
+            {
+                index = buildings.Count,
+                areaIndex = 0,
+                localOffset_x = x1,
+                localOffset_y = y1,
+                localOffset_z = 0f,
+                localOffset_x2 = x2,
+                localOffset_y2 = y2,
+                localOffset_z2 = 0f,
+                yaw = yaw,
+                yaw2 = yaw,
+                inputToSlot = 1,
+                inputFromSlot = fromSlot,
+                outputToSlot = toSlot,
+                inputObj = fromB,
+                outputObj = toB,
+                itemId = (short)sorterItemId,
+                modelIndex = (short)LDB.items.Select(sorterItemId).prefabDesc.modelIndex,
+                filterId = 0,
+                parameters = new int[] { distance }
+            };
+            buildings.Add(s);
         }
 
         public static int AddPLS(this BpBuildingList processor, int x, int y)

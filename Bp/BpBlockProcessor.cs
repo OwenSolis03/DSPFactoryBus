@@ -255,6 +255,14 @@ namespace DSPCalculator.Bp
                             }
                         }
                     }
+
+                    // For Research Mode (Hash/s) lab blocks, attach a Storage Mk.I buffer box
+                    // alongside the Matrix belt so science production doesn't stall between techs!
+                    if (ResearchHashDB.IsHashRecipe(recipeInfo.ID) && cargoInfoOrderByNorm[0] != null)
+                    {
+                        int beltY = GetCargoBeltY(0, assemblerInfo, true);
+                        this.AddScienceStorageBuffer(-4, 1, beltY, cargoInfoOrderByNorm[0].useSorterItemId);
+                    }
                 }
             }
             if (doubleRow)
@@ -520,6 +528,11 @@ namespace DSPCalculator.Bp
                     minY = -genInfo.centerDistanceBottom;
                 if (maxY < genInfo.centerDistanceTop)
                     maxY = genInfo.centerDistanceTop;
+            }
+            if (ResearchHashDB.IsHashRecipe(recipeInfo.ID))
+            {
+                if (minY > -3) minY = -3;
+                if (maxY < 3) maxY = 3;
             }
 
             for (int i = 0; i < buildings.Count; i++)

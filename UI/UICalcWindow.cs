@@ -504,6 +504,23 @@ namespace DSPCalculator.UI
             powerGenButtonObj.GetComponent<UIButton>().tips.width = 240;
             powerGenButtonObj.GetComponent<Button>().navigation = nvg;
 
+            // Research (Hash/s) quick target button
+            GameObject researchHashButtonObj = GameObject.Instantiate(UICalcWindow.iconObj_ButtonTip, targetProductTextObj.transform);
+            researchHashButtonObj.name = "research-hash-sec";
+            researchHashButtonObj.transform.localScale = Vector3.one;
+            researchHashButtonObj.GetComponent<RectTransform>().anchoredPosition3D = new Vector3(191, 0, 0);
+            researchHashButtonObj.GetComponent<RectTransform>().sizeDelta = new Vector2(20, 20);
+            Sprite hashBtnSprite = ResearchHashDB.GetHashIconSprite() ?? oreSprite;
+            researchHashButtonObj.GetComponent<Image>().sprite = hashBtnSprite;
+            researchHashButtonObj.GetComponent<UIButton>().onClick += (x) => { OnResearchHashButtonClick(); };
+            researchHashButtonObj.GetComponent<UIButton>().tips.tipTitle = "Research (Hash/s)";
+            researchHashButtonObj.GetComponent<UIButton>().tips.tipText =
+                "Click to set Target Product to <color=#FD965EC0>Research (Hash/s)</color> (stacked Research Mode Matrix Labs + Storage buffer box).\n" +
+                "Click <color=#FD965EC0>Change Recipe</color> on the row to cycle Matrix colors (White, Blue, Red, Yellow, Purple, Green).";
+            researchHashButtonObj.GetComponent<UIButton>().tips.corner = 3;
+            researchHashButtonObj.GetComponent<UIButton>().tips.width = 250;
+            researchHashButtonObj.GetComponent<Button>().navigation = nvg;
+
 
             // 目标产物图标
             GameObject oriItemIconObj = GameObject.Find("UI Root/Overlay Canvas/In Game/Windows/Station Window/storage-box-0/storage-icon-empty");
@@ -2029,6 +2046,21 @@ namespace DSPCalculator.UI
             OnTargetProductChange(powerItem);
         }
 
+        public void OnResearchHashButtonClick()
+        {
+            ItemProto hashItem = ResearchHashDB.GetVirtualHashItem();
+            if (hashItem == null) return;
+
+            double curSpeed = 0;
+            double.TryParse(speedInputObj.GetComponent<InputField>().text, out curSpeed);
+            if (curSpeed <= 0.001)
+            {
+                curSpeed = 60;
+                speedInputObj.GetComponent<InputField>().text = "60";
+            }
+            OnTargetProductChange(hashItem);
+        }
+
         public void OnTargetSpeedChange(string num)
         {
             try
@@ -2517,8 +2549,13 @@ namespace DSPCalculator.UI
             finalInfoText.text = "预估电量".Translate() + "\n" + Utils.KMG(totalEnergyConsumption) + "W";
             if (perMinTextObj != null)
             {
-                bool isPowerTarget = solution.targets.Count > 0 && solution.targets[0].itemId == PowerGenDB.PowerMWItemId;
-                perMinTextObj.GetComponent<Text>().text = isPowerTarget ? "MW" : "/min";
+                int targetId = solution.targets.Count > 0 ? solution.targets[0].itemId : 0;
+                if (targetId == PowerGenDB.PowerMWItemId)
+                    perMinTextObj.GetComponent<Text>().text = "MW";
+                else if (targetId == ResearchHashDB.HashSecItemId)
+                    perMinTextObj.GetComponent<Text>().text = "Hash/s";
+                else
+                    perMinTextObj.GetComponent<Text>().text = "/min";
             }
         }
         public void RefreshBpPreferences()

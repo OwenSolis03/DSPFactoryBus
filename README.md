@@ -10,6 +10,7 @@ A fork of [jinxOAO/DSPCalculator](https://github.com/jinxOAO/DSPCalculator) that
 - **Dynamic Per-Segment Belt Tiering:** Automatically steps belt tiers up/down after every splitter and merger based on exact segment flow (e.g., Mk.II 12/s stepping down to Mk.I 6/s after a split), plus optional `MaxBeltTier` / `MaxSorterTier` config caps.
 - **Trimmed Block Belts & Clean PLS Rows:** Unused leading/trailing belt stubs on production blocks are trimmed flush to the sorters. Hold **Shift** to include neat Input/Output PLS rows; hold **Alt** to temporarily fall back to the classic generator.
 - **Power Generation (MW) & Self-Power Mode:** Click the new power plant icon next to *Target Product* to calculate continuous electrical output in **MW** using Thermal Power Plants, Mini Fusion Power Plants, or Artificial Stars (with full fuel chains and blueprint generation!). Hold **Shift + Click** to automatically add enough Power (MW) to **self-power** your current factory.
+- **Research (Hash/s) & Science Storage Buffer:** Click the Matrix Lab icon next to Power (MW) to calculate continuous **Hash/s** scaled by your current *Research Speed* tech, cycling through White, Blue, Red, Yellow, Purple, and Green matrices. Generated blueprints automatically stack Research Mode Matrix Labs and attach a **Storage Mk.I buffer box** (6,000 matrices) with input/output sorters so science production keeps running even when research pauses.
 
 ---
 

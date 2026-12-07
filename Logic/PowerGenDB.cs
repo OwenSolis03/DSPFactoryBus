@@ -44,6 +44,10 @@ namespace DSPCalculator.Logic
             {
                 return GetPowerIconSprite();
             }
+            if (itemId == ResearchHashDB.HashSecItemId)
+            {
+                return ResearchHashDB.GetHashIconSprite();
+            }
             return LDB.items.Select(itemId)?.iconSprite;
         }
 

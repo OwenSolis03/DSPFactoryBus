@@ -244,6 +244,7 @@ namespace DSPCalculator.Logic
 
                 GBInit();
                 PowerGenDB.InitPowerRecipes();
+                ResearchHashDB.InitHashRecipes();
             }
         }
 

@@ -292,9 +292,10 @@ namespace DSPCalculator.Bp
             bool sorterMk4Available = solution.sortersAvailable.Last().grade >= 4;
             for (int i = 0; i < recipeProto.Results.Length; i++)
             {
-                if (recipeProto.Results[i] == PowerGenDB.PowerMWItemId)
+                if (recipeProto.Results[i] == PowerGenDB.PowerMWItemId ||
+                    recipeProto.Results[i] == ResearchHashDB.HashSecItemId)
                 {
-                    continue; // Virtual electrical output goes to the power grid, not a conveyor belt
+                    continue; // Virtual output (MW or Hash/s), not a conveyor belt
                 }
                 BpCargoInfo c = new BpCargoInfo();
                 c.itemId = recipeProto.Results[i];
@@ -1067,6 +1068,10 @@ namespace DSPCalculator.Bp
             if (!genCoater)
                 reserveForCoater = 0;
             int beltLeftX = leftExtend - reserveForCoater;
+            if (ResearchHashDB.IsHashRecipe(recipeInfo.ID))
+            {
+                beltLeftX = Math.Min(beltLeftX, -6);
+            }
             return beltLeftX;
 
             //int leftExtend = assemblerInfo.slotConnectBeltXPositions.Min() - 1; // 最左格子对应的传送带的坐标，再额外延长一格
