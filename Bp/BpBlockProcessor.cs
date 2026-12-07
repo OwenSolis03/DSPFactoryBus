@@ -16,6 +16,9 @@ namespace DSPCalculator.Bp
         public int leftTerminalX = 0;
         public Dictionary<int, BlueprintBuilding> proliferatorInputBelts;
         public Dictionary<int, BlueprintBuilding> proliferatorOutputBelts;
+        // Dedicated left-edge belt maps that never overwrite each other when an item is BOTH input and output (e.g. X-Ray Cracking H2)
+        public Dictionary<int, BlueprintBuilding> resourceLeftBelts;
+        public Dictionary<int, BlueprintBuilding> productLeftBelts;
 
         public int proliferatorId;
 
@@ -79,6 +82,8 @@ namespace DSPCalculator.Bp
             outputBelts = new Dictionary<int, BlueprintBuilding>();
             proliferatorInputBelts = new Dictionary<int, BlueprintBuilding>();
             proliferatorOutputBelts = new Dictionary<int, BlueprintBuilding>();
+            resourceLeftBelts = new Dictionary<int, BlueprintBuilding>();
+            productLeftBelts = new Dictionary<int, BlueprintBuilding>();
             proliferatorId = -1;
             if (isGBMega)
             {
@@ -223,12 +228,16 @@ namespace DSPCalculator.Bp
                                 this.AddBelts(cargoInfo.useBeltItemId, beltLeftX, Y, 0, beltRightX, Y, 0, -1, -1, cargoInfo.itemId, 0);
                                 SetInputBelt(cargoInfo.itemId, beltLeftX, Y);
                                 SetOutputBelt(cargoInfo.itemId, beltRightX, Y);
+                                int leftIdx = gridMap.GetBuilding(beltLeftX, Y);
+                                if (leftIdx >= 0) resourceLeftBelts[cargoInfo.itemId] = buildings[leftIdx];
                             }
                             else
                             {
                                 this.AddBelts(cargoInfo.useBeltItemId, beltRightX, Y, 0, beltLeftX, Y, 0, -1, -1, 0, cargoInfo.itemId);
                                 SetInputBelt(cargoInfo.itemId, beltRightX, Y);
                                 SetOutputBelt(cargoInfo.itemId, beltLeftX, Y);
+                                int leftIdx = gridMap.GetBuilding(beltLeftX, Y);
+                                if (leftIdx >= 0) productLeftBelts[cargoInfo.itemId] = buildings[leftIdx];
                             }
 
                             // 将带子端点信息记录

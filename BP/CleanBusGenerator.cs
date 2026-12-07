@@ -673,7 +673,8 @@ namespace DSPCalculator.Bp
                     int itemId = cargo.itemId;
                     if (cargo.isResource)
                     {
-                        if (proc.inputBelts != null && proc.inputBelts.TryGetValue(itemId, out BlueprintBuilding belt) && belt != null)
+                        var resMap = (proc.resourceLeftBelts != null && proc.resourceLeftBelts.Count > 0) ? proc.resourceLeftBelts : proc.inputBelts;
+                        if (resMap != null && resMap.TryGetValue(itemId, out BlueprintBuilding belt) && belt != null)
                         {
                             string key = $"IN_{itemId}_{belt.index}";
                             if (seen.Add(key))
@@ -693,7 +694,8 @@ namespace DSPCalculator.Bp
                     }
                     else
                     {
-                        if (proc.outputBelts != null && proc.outputBelts.TryGetValue(itemId, out BlueprintBuilding belt) && belt != null)
+                        var prodMap = (proc.productLeftBelts != null && proc.productLeftBelts.Count > 0) ? proc.productLeftBelts : proc.outputBelts;
+                        if (prodMap != null && prodMap.TryGetValue(itemId, out BlueprintBuilding belt) && belt != null)
                         {
                             string key = $"OUT_{itemId}_{belt.index}";
                             if (seen.Add(key))
@@ -828,17 +830,20 @@ namespace DSPCalculator.Bp
                 foreach (BpCargoInfo cargo in proc.cargoInfoOrderByNorm)
                 {
                     if (cargo == null) continue;
-                    if (cargo.isResource && proc.inputBelts != null && proc.inputBelts.TryGetValue(cargo.itemId, out BlueprintBuilding oldIn) && oldIn != null)
+                    var resMap = (proc.resourceLeftBelts != null && proc.resourceLeftBelts.Count > 0) ? proc.resourceLeftBelts : proc.inputBelts;
+                    var prodMap = (proc.productLeftBelts != null && proc.productLeftBelts.Count > 0) ? proc.productLeftBelts : proc.outputBelts;
+
+                    if (cargo.isResource && resMap != null && resMap.TryGetValue(cargo.itemId, out BlueprintBuilding oldIn) && oldIn != null)
                     {
                         int rowY = (int)Math.Round(oldIn.localOffset_y);
                         if (newLeftmostByRow.TryGetValue(rowY, out BlueprintBuilding newLeft))
-                            proc.inputBelts[cargo.itemId] = newLeft;
+                            resMap[cargo.itemId] = newLeft;
                     }
-                    else if (!cargo.isResource && proc.outputBelts != null && proc.outputBelts.TryGetValue(cargo.itemId, out BlueprintBuilding oldOut) && oldOut != null)
+                    else if (!cargo.isResource && prodMap != null && prodMap.TryGetValue(cargo.itemId, out BlueprintBuilding oldOut) && oldOut != null)
                     {
                         int rowY = (int)Math.Round(oldOut.localOffset_y);
                         if (newLeftmostByRow.TryGetValue(rowY, out BlueprintBuilding newLeft))
-                            proc.outputBelts[cargo.itemId] = newLeft;
+                            prodMap[cargo.itemId] = newLeft;
                     }
                 }
             }
