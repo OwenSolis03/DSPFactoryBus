@@ -231,9 +231,9 @@ namespace DSPCalculator.Bp
         {
             var specs = new (int itemId, int dragX, int distBottom, int distTop, int height)[]
             {
-                (PowerGenDB.ThermalPlantId, 6, 3, 3, 5),
-                (PowerGenDB.MiniFusionPlantId, 6, 3, 3, 5),
-                (PowerGenDB.ArtificialStarId, 8, 4, 4, 7)
+                (PowerGenDB.ThermalPlantId, 6, 5, 5, 11),
+                (PowerGenDB.MiniFusionPlantId, 6, 4, 4, 9),
+                (PowerGenDB.ArtificialStarId, 8, 5, 5, 11)
             };
 
             foreach (var spec in specs)
@@ -252,6 +252,8 @@ namespace DSPCalculator.Bp
 
                 int bestSouthSlot = 0;
                 float bestSouthScore = float.MaxValue;
+                int actualDistBottom = spec.distBottom;
+                int actualDistTop = spec.distTop;
 
                 for (int s = 0; s < slotCount; s++)
                 {
@@ -261,6 +263,11 @@ namespace DSPCalculator.Bp
                     xPos.Add(gx);
                     sorterOffsets.Add(0);
                     yDir.Add(dir);
+
+                    // Ensure belt distance clears the outer slot wall by at least 1 full grid tile
+                    int absZTiles = (int)System.Math.Ceiling(System.Math.Abs(p.z * 0.8f)) + 1;
+                    if (dir < 0 && absZTiles > actualDistBottom) actualDistBottom = absZTiles;
+                    if (dir > 0 && absZTiles > actualDistTop) actualDistTop = absZTiles;
 
                     if (dir != 0)
                     {
@@ -276,8 +283,8 @@ namespace DSPCalculator.Bp
 
                 BpAssemblerBuildingInfo info = new BpAssemblerBuildingInfo
                 {
-                    centerDistanceBottom = spec.distBottom,
-                    centerDistanceTop = spec.distTop,
+                    centerDistanceBottom = actualDistBottom,
+                    centerDistanceTop = actualDistTop,
                     DragDistanceX = spec.dragX,
                     defaultYaw = 0,
                     slotConnectBeltXPositions = xPos,
@@ -286,7 +293,7 @@ namespace DSPCalculator.Bp
                     cargoNormIndex2SlotMap_FirstRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
                     cargoNormIndex2SlotMap_SecondRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
                     vanillaRecipeType = ERecipeType.Assemble,
-                    height = spec.height
+                    height = actualDistBottom + actualDistTop + 1
                 };
 
                 assemblerInfos[spec.itemId] = info;

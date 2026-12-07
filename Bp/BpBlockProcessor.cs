@@ -513,6 +513,15 @@ namespace DSPCalculator.Bp
                     maxY = 3;
             }
 
+            if (PowerGenDB.IsPowerGenerator(recipeInfo.assemblerItemId) && BpDB.assemblerInfos.ContainsKey(recipeInfo.assemblerItemId))
+            {
+                BpAssemblerBuildingInfo genInfo = BpDB.assemblerInfos[recipeInfo.assemblerItemId];
+                if (minY > -genInfo.centerDistanceBottom)
+                    minY = -genInfo.centerDistanceBottom;
+                if (maxY < genInfo.centerDistanceTop)
+                    maxY = genInfo.centerDistanceTop;
+            }
+
             for (int i = 0; i < buildings.Count; i++)
             {
                 buildings[i].localOffset_x -= minX;
