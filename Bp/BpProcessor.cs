@@ -124,6 +124,8 @@ namespace DSPCalculator.Bp
             }
 
             InitCargoInfos();
+            cargoCount = cargoInfoDescending.Count;
+            if (cargoCount < 2) doubleRow = false;
 
             cargoInfoOrderByNorm = new List<BpCargoInfo> { null, null, null, null, null, null };
             // 然后决定谁当共享带。双行的情况下，除非只有两种货物（一进一出），否则一定共用cargoInfoOrderByNorm[2]那条。
@@ -290,6 +292,10 @@ namespace DSPCalculator.Bp
             bool sorterMk4Available = solution.sortersAvailable.Last().grade >= 4;
             for (int i = 0; i < recipeProto.Results.Length; i++)
             {
+                if (recipeProto.Results[i] == PowerGenDB.PowerMWItemId)
+                {
+                    continue; // Virtual electrical output goes to the power grid, not a conveyor belt
+                }
                 BpCargoInfo c = new BpCargoInfo();
                 c.itemId = recipeProto.Results[i];
                 c.index = i;

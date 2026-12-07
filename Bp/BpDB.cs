@@ -219,6 +219,78 @@ namespace DSPCalculator.Bp
 
             // 目前不考虑PLS客制化槽位的情况，所以
             PLSMaxStorageKinds = 4;
+
+            InitPowerGeneratorInfos();
+        }
+
+        /// <summary>
+        /// Registers blueprint layout info for fuel-burning Power Generators (Thermal 2204,
+        /// Mini Fusion 2211, Artificial Star 2210) by inspecting their prefab slotPoses at runtime.
+        /// </summary>
+        private static void InitPowerGeneratorInfos()
+        {
+            var specs = new (int itemId, int dragX, int distBottom, int distTop, int height)[]
+            {
+                (PowerGenDB.ThermalPlantId, 6, 3, 3, 5),
+                (PowerGenDB.MiniFusionPlantId, 6, 3, 3, 5),
+                (PowerGenDB.ArtificialStarId, 8, 4, 4, 7)
+            };
+
+            foreach (var spec in specs)
+            {
+                ItemProto item = LDB.items.Select(spec.itemId);
+                PrefabDesc desc = item?.prefabDesc;
+                if (desc == null || desc.slotPoses == null || desc.slotPoses.Length == 0)
+                {
+                    continue;
+                }
+
+                int slotCount = desc.slotPoses.Length;
+                var xPos = new List<int>(slotCount);
+                var sorterOffsets = new List<int>(slotCount);
+                var yDir = new List<int>(slotCount);
+
+                int bestSouthSlot = 0;
+                float bestSouthScore = float.MaxValue;
+
+                for (int s = 0; s < slotCount; s++)
+                {
+                    UnityEngine.Vector3 p = desc.slotPoses[s].position;
+                    int gx = (int)System.Math.Round(p.x * 0.8f);
+                    int dir = p.z > 0.2f ? 1 : (p.z < -0.2f ? -1 : 0);
+                    xPos.Add(gx);
+                    sorterOffsets.Add(0);
+                    yDir.Add(dir);
+
+                    if (dir != 0)
+                    {
+                        // Prefer South-facing (dir == -1) slot closest to center X
+                        float score = (dir < 0 ? 0f : 100f) + System.Math.Abs(p.x);
+                        if (score < bestSouthScore)
+                        {
+                            bestSouthScore = score;
+                            bestSouthSlot = s;
+                        }
+                    }
+                }
+
+                BpAssemblerBuildingInfo info = new BpAssemblerBuildingInfo
+                {
+                    centerDistanceBottom = spec.distBottom,
+                    centerDistanceTop = spec.distTop,
+                    DragDistanceX = spec.dragX,
+                    defaultYaw = 0,
+                    slotConnectBeltXPositions = xPos,
+                    slotConnectBeltSorterOffsets = sorterOffsets,
+                    slotYDirection = yDir,
+                    cargoNormIndex2SlotMap_FirstRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
+                    cargoNormIndex2SlotMap_SecondRow = new List<int> { bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot, bestSouthSlot },
+                    vanillaRecipeType = ERecipeType.Assemble,
+                    height = spec.height
+                };
+
+                assemblerInfos[spec.itemId] = info;
+            }
         }
     }
 

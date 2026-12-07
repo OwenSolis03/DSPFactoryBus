@@ -80,6 +80,21 @@ namespace DSPCalculator.Bp
 
         private bool GenerateFullBlueprint(int genLevel = 0, bool forcePortOnLeft = false, bool orthogonalConnect = true)
         {
+            if (DSPCalculatorPlugin.EnableCleanBus != null &&
+                DSPCalculatorPlugin.EnableCleanBus.Value &&
+                !Input.GetKey(KeyCode.LeftAlt) &&
+                !Input.GetKey(KeyCode.RightAlt))
+            {
+                try
+                {
+                    return CleanBusGenerator.Generate(this, genLevel);
+                }
+                catch (Exception ex)
+                {
+                    DSPCalculatorPlugin.logger?.LogError($"CleanBusGenerator failed, falling back to classic generator:\n{ex}");
+                }
+            }
+
             if(!GameMain.history.TechUnlocked(1711) && LDB.techs.Select(1711) != null)
             {
                 UIMessageBox.Show("蓝图生成失败".Translate(), "未解锁垂直建造传送带科技警告".Translate() + LDB.techs.Select(1711).name, "calc关闭".Translate(), 1, new UIMessageBox.Response(() => { }));
@@ -179,7 +194,7 @@ namespace DSPCalculator.Bp
             return true;
         }
 
-        private void ResetBp()
+        internal void ResetBp()
         {
             buildings.Clear();
             PLSs.Clear();

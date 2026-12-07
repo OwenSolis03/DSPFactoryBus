@@ -232,9 +232,18 @@ namespace DSPCalculator.Bp
             b.yaw = yaw;
             b.yaw2 = yaw;
             b.itemId = (short)itemId;
-            b.recipeId = recipeId;
-            b.modelIndex = (short)prefabDesc.modelIndex;
-            b.parameters = new int[] { isInc ? 0 : 1 };
+            if (DSPCalculator.Logic.PowerGenDB.IsPowerGenerator(itemId))
+            {
+                b.recipeId = 0;
+                b.modelIndex = (short)prefabDesc.modelIndex;
+                b.parameters = new int[0];
+            }
+            else
+            {
+                b.recipeId = recipeId;
+                b.modelIndex = (short)prefabDesc.modelIndex;
+                b.parameters = new int[] { isInc ? 0 : 1 };
+            }
             
             list.Add(b);
             return b.index;
