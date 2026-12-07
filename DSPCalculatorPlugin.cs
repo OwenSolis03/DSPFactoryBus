@@ -133,6 +133,16 @@ namespace DSPCalculator
 
 
         [HarmonyPostfix]
+        [HarmonyPatch(typeof(ItemProtoSet), "Select")]
+        public static void VirtualPowerItemSelect(int id, ref ItemProto __result)
+        {
+            if (__result == null && id == PowerGenDB.PowerMWItemId)
+            {
+                __result = PowerGenDB.GetVirtualPowerItem();
+            }
+        }
+
+        [HarmonyPostfix]
         [HarmonyPatch(typeof(GameData), "NewGame")]
         [HarmonyPatch(typeof(GameData), "Import")]
         public static void OnLoadGame()

@@ -184,6 +184,7 @@ namespace DSPCalculator.Bp
                 for (int i = 0; i < results.Length; i++)
                 {
                     int itemId = results[i];
+                    if (itemId == PowerGenDB.PowerMWItemId) continue;
                     if (!connector.itemSumInfos.ContainsKey(itemId))
                     {
                         double fromOre = solution.itemNodes.ContainsKey(itemId)
@@ -376,6 +377,7 @@ namespace DSPCalculator.Bp
 
             foreach (int itemId in oriProto.Results)
             {
+                if (itemId == PowerGenDB.PowerMWItemId) continue;
                 if (!connector.itemPathInfos.ContainsKey(itemId))
                 {
                     bool isOre = solution.userPreference.IsOre(itemId) &&

@@ -113,6 +113,7 @@
     <Compile Include="Compatibility\CompatManager.cs" />
     <Compile Include="DSPCalculatorPlugin.cs" />
     <Compile Include="Logic\CalcDB.cs" />
+    <Compile Include="Logic\PowerGenDB.cs" />
     <Compile Include="Logic\ItemNode.cs" />
     <Compile Include="Logic\LP\LPModel.cs" />
     <Compile Include="Logic\LP\LPSimplex.cs" />

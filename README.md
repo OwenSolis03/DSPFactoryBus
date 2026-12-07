@@ -9,6 +9,7 @@ A fork of [jinxOAO/DSPCalculator](https://github.com/jinxOAO/DSPCalculator) that
 - **Multi-Belt Auto-Splitting:** Large recipes and high-throughput raw materials (e.g., 4,800 Stone/min → 80 Smelters) automatically split into balanced parallel blocks and parallel bus lanes instead of aborting.
 - **Dynamic Per-Segment Belt Tiering:** Automatically steps belt tiers up/down after every splitter and merger based on exact segment flow (e.g., Mk.II 12/s stepping down to Mk.I 6/s after a split), plus optional `MaxBeltTier` / `MaxSorterTier` config caps.
 - **Trimmed Block Belts & Clean PLS Rows:** Unused leading/trailing belt stubs on production blocks are trimmed flush to the sorters. Hold **Shift** to include neat Input/Output PLS rows; hold **Alt** to temporarily fall back to the classic generator.
+- **Power Generation (MW) & Self-Power Mode:** Click the new power plant icon next to *Target Product* to calculate continuous electrical output in **MW** using Thermal Power Plants, Mini Fusion Power Plants, or Artificial Stars (with full fuel chains and blueprint generation!). Hold **Shift + Click** to automatically add enough Power (MW) to **self-power** your current factory.
 
 ---
 

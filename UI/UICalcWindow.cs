@@ -487,6 +487,23 @@ namespace DSPCalculator.UI
             nvg.mode = Navigation.Mode.None;
             orePresetButtonObj.GetComponent<Button>().navigation = nvg;
 
+            // Power Generation (MW) quick target / self-power button
+            GameObject powerGenButtonObj = GameObject.Instantiate(UICalcWindow.iconObj_ButtonTip, targetProductTextObj.transform);
+            powerGenButtonObj.name = "power-gen-mw";
+            powerGenButtonObj.transform.localScale = Vector3.one;
+            powerGenButtonObj.GetComponent<RectTransform>().anchoredPosition3D = new Vector3(166, 0, 0);
+            powerGenButtonObj.GetComponent<RectTransform>().sizeDelta = new Vector2(20, 20);
+            Sprite powerBtnSprite = LDB.items.Select(PowerGenDB.ThermalPlantId)?.iconSprite ?? oreSprite;
+            powerGenButtonObj.GetComponent<Image>().sprite = powerBtnSprite;
+            powerGenButtonObj.GetComponent<UIButton>().onClick += (x) => { OnPowerGenButtonClick(); };
+            powerGenButtonObj.GetComponent<UIButton>().tips.tipTitle = "Power Generation (MW)";
+            powerGenButtonObj.GetComponent<UIButton>().tips.tipText =
+                "Click to set Target Product to <color=#FD965EC0>Power (MW)</color> (Thermal, Mini Fusion, or Artificial Star).\n" +
+                "Hold <color=#FD965EC0>Shift + Click</color> to automatically add enough Power (MW) to <color=#FD965EC0>self-power</color> the current factory!";
+            powerGenButtonObj.GetComponent<UIButton>().tips.corner = 3;
+            powerGenButtonObj.GetComponent<UIButton>().tips.width = 240;
+            powerGenButtonObj.GetComponent<Button>().navigation = nvg;
+
 
             // 目标产物图标
             GameObject oriItemIconObj = GameObject.Find("UI Root/Overlay Canvas/In Game/Windows/Station Window/storage-box-0/storage-icon-empty");
@@ -1963,6 +1980,55 @@ namespace DSPCalculator.UI
             }
         }
 
+        public void OnPowerGenButtonClick()
+        {
+            ItemProto powerItem = PowerGenDB.GetVirtualPowerItem();
+            if (powerItem == null) return;
+
+            bool shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (shiftHeld && solution.targets.Count > 0 && solution.targets[0].itemId > 0 && solution.targets[0].itemId != PowerGenDB.PowerMWItemId)
+            {
+                // Self-power current factory: compute current consumption in MW and add/update Power (MW) target
+                double totalEnergyW = 0;
+                foreach (var kv in solution.recipeInfos)
+                {
+                    totalEnergyW += kv.Value.GetTotalEnergyConsumption();
+                }
+                double neededMW = Math.Max(1.0, Math.Ceiling(totalEnergyW / 1_000_000.0));
+
+                int existingIdx = -1;
+                for (int i = 0; i < solution.targets.Count; i++)
+                {
+                    if (solution.targets[i].itemId == PowerGenDB.PowerMWItemId)
+                    {
+                        existingIdx = i;
+                        break;
+                    }
+                }
+
+                if (existingIdx >= 0)
+                {
+                    solution.SetTargetAndSolve(existingIdx, PowerGenDB.PowerMWItemId, neededMW);
+                }
+                else
+                {
+                    solution.SetTargetAndSolve(solution.targets.Count, PowerGenDB.PowerMWItemId, neededMW);
+                }
+                RefreshAll();
+                return;
+            }
+
+            // Normal click: set primary target to Power (MW)
+            double curSpeed = 0;
+            double.TryParse(speedInputObj.GetComponent<InputField>().text, out curSpeed);
+            if (curSpeed <= 0.001)
+            {
+                curSpeed = 100;
+                speedInputObj.GetComponent<InputField>().text = "100";
+            }
+            OnTargetProductChange(powerItem);
+        }
+
         public void OnTargetSpeedChange(string num)
         {
             try
@@ -2449,6 +2515,11 @@ namespace DSPCalculator.UI
                 totalEnergyConsumption += recipeInfoData.Value.GetTotalEnergyConsumption();
             }
             finalInfoText.text = "预估电量".Translate() + "\n" + Utils.KMG(totalEnergyConsumption) + "W";
+            if (perMinTextObj != null)
+            {
+                bool isPowerTarget = solution.targets.Count > 0 && solution.targets[0].itemId == PowerGenDB.PowerMWItemId;
+                perMinTextObj.GetComponent<Text>().text = isPowerTarget ? "MW" : "/min";
+            }
         }
         public void RefreshBpPreferences()
         {

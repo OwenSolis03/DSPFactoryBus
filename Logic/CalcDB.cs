@@ -243,6 +243,7 @@ namespace DSPCalculator.Logic
                 inited = true;
 
                 GBInit();
+                PowerGenDB.InitPowerRecipes();
             }
         }
 
