@@ -49,7 +49,21 @@ namespace DSPCalculator.Logic
                         int num4 = num2 * columnCount + num3;
                         if (num4 >= 0 && num4 < __instance.indexArray.Length && num == __instance.currentType)
                         {
-                            __instance.indexArray[num4] = iconSet.recipeIconIndex[recipeProto.ID];
+                            uint iconIdx = 0;
+                            if (recipeProto.ID >= 0 && recipeProto.ID < iconSet.recipeIconIndex.Length && iconSet.recipeIconIndex[recipeProto.ID] > 0)
+                            {
+                                iconIdx = iconSet.recipeIconIndex[recipeProto.ID];
+                            }
+                            else if (recipeProto.Items != null && recipeProto.Items.Length > 0)
+                            {
+                                // Virtual/synthetic recipes (e.g. Power fuels, Research matrices): display the input item's native icon!
+                                int inputItemId = recipeProto.Items[0];
+                                if (inputItemId >= 0 && inputItemId < iconSet.itemIconIndex.Length)
+                                {
+                                    iconIdx = iconSet.itemIconIndex[inputItemId];
+                                }
+                            }
+                            __instance.indexArray[num4] = iconIdx;
                             __instance.protoArray[num4] = recipeProto;
                         }
                     }

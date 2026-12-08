@@ -117,6 +117,7 @@ namespace DSPCalculator.Logic
             };
 
             int nextRecipeId = FirstHashRecipeId;
+            int gridCol = 1;
             foreach (var p in presets)
             {
                 ItemProto matItem = LDB.items.Select(p.matrixId);
@@ -126,6 +127,7 @@ namespace DSPCalculator.Logic
                 {
                     ID = nextRecipeId++,
                     Name = $"Research: {matItem.name}",
+                    GridIndex = 1100 + (gridCol++),
                     Items = new int[] { p.matrixId },
                     ItemCounts = new int[] { p.itemCount },
                     Results = new int[] { HashSecItemId },

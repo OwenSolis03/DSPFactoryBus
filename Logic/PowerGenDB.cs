@@ -17,6 +17,14 @@ namespace DSPCalculator.Logic
         public const int ArtificialStarId = 2210;
         public const int MiniFusionPlantId = 2211;
         public const int StrangeFuelRodId = 1804;
+        public const int WoodItemId = 1030;
+        public const int PlantFuelItemId = 1031;
+
+        public static readonly HashSet<int> NonAutomatableFuelIds = new HashSet<int>
+        {
+            WoodItemId,      // Log / Wood (cannot be automated)
+            PlantFuelItemId  // Plant Fuel / Leaves (cannot be automated)
+        };
 
         public static readonly HashSet<int> PowerGeneratorIds = new HashSet<int>
         {
@@ -99,13 +107,13 @@ namespace DSPCalculator.Logic
                 fuelPriority[preferredFuelOrder[i]] = i;
             }
 
-            // Collect all valid fuel items from LDB.items
+            // Collect all valid automatable fuel items from LDB.items (exclude Wood 1030 and Plant Fuel / Leaves 1031)
             List<ItemProto> fuels = new List<ItemProto>();
             int itemLen = LDB.items.Length;
             for (int i = 0; i < itemLen; i++)
             {
                 ItemProto item = LDB.items.dataArray[i];
-                if (item != null && item.HeatValue > 0 && item.FuelType > 0)
+                if (item != null && item.HeatValue > 0 && item.FuelType > 0 && !NonAutomatableFuelIds.Contains(item.ID))
                 {
                     fuels.Add(item);
                 }
@@ -122,8 +130,9 @@ namespace DSPCalculator.Logic
             int[] generatorIds = new int[] { ThermalPlantId, MiniFusionPlantId, ArtificialStarId };
             int nextRecipeId = 99000; // Must be > 0 so SolutionTree & LP solver honor user recipeID overrides!
 
-            foreach (int genId in generatorIds)
+            for (int gIdx = 0; gIdx < generatorIds.Length; gIdx++)
             {
+                int genId = generatorIds[gIdx];
                 ItemProto genItem = LDB.items.Select(genId);
                 if (genItem == null) continue;
 
@@ -145,6 +154,8 @@ namespace DSPCalculator.Logic
                 double baseGenMW = desc.genEnergyPerTick * 60.0 / 1_000_000.0;
                 double baseUseFuelJPerSec = desc.useFuelPerTick * 60.0;
 
+                // Row in UIRecipePicker: Row 1 = Thermal (1101..), Row 2 = Mini Fusion (1201..), Row 3 = Artificial Star (1301..)
+                int gridCol = 1;
                 foreach (ItemProto fuel in fuels)
                 {
                     if ((fuel.FuelType & desc.fuelMask) == 0) continue;
@@ -159,10 +170,15 @@ namespace DSPCalculator.Logic
 
                     PickExactIntegerCounts(genMW, burnTimeSec, out int fuelCount, out int powerResultCount, out double cycleTimeSec);
 
+                    int gridRow = gIdx + 1;
+                    int gridIndex = 1000 + gridRow * 100 + gridCol;
+                    gridCol++;
+
                     RecipeProto rp = new RecipeProto
                     {
                         ID = nextRecipeId++,
                         Name = $"{genItem.name}: {fuel.name}",
+                        GridIndex = gridIndex,
                         Items = new int[] { fuel.ID },
                         ItemCounts = new int[] { fuelCount },
                         Results = new int[] { PowerMWItemId },
