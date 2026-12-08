@@ -161,13 +161,14 @@ namespace DSPCalculator.Bp
                     }
 
                     // Connect each turret to the ammo belt via South-facing sorter
-                    int slotXOffset = (int)Math.Round(spec.Desc.slotPoses[spec.SouthSlot].position.x * 0.8f);
+                    bool hasSlotPoses = spec.Desc.slotPoses != null && spec.Desc.slotPoses.Length > 0 && spec.SouthSlot >= 0 && spec.SouthSlot < spec.Desc.slotPoses.Length;
+                    int slotXOffset = hasSlotPoses ? (int)Math.Round(spec.Desc.slotPoses[spec.SouthSlot].position.x * 0.8f) : 0;
                     for (int i = 0; i < rowTurrets.Count; i++)
                     {
                         int bx = turretXs[i] + slotXOffset;
                         if (beltByX.TryGetValue(bx, out BlueprintBuilding beltNode))
                         {
-                            AddSorterToBuilding(buildings, sorterItemId, beltNode, rowTurrets[i], spec.SouthSlot, spec.Desc, yaw: 0f);
+                            AddSorterToBuilding(buildings, sorterItemId, beltNode, rowTurrets[i], hasSlotPoses ? spec.SouthSlot : -1, spec.Desc, yaw: 0f, fallbackHalfH: spec.HalfH);
                         }
                     }
 
@@ -243,7 +244,7 @@ namespace DSPCalculator.Bp
                 if (!enabled) return;
                 if (!TryGetBuildingFootprint(itemId, out PrefabDesc desc, out int hw, out int hh)) return;
 
-                int southSlot = 0;
+                int southSlot = -1;
                 if (ammoId > 0 && desc.slotPoses != null && desc.slotPoses.Length > 0)
                 {
                     float bestScore = float.MaxValue;
@@ -259,6 +260,8 @@ namespace DSPCalculator.Bp
                         }
                     }
                 }
+                DSPCalculatorPlugin.logger?.LogInfo(
+                    $"Defense turret {itemId}: slotPoses={(desc.slotPoses?.Length ?? 0)}, portPoses={(desc.portPoses?.Length ?? 0)}, half=({hw},{hh}), range=({desc.turretMinAttackRange:F0}-{desc.turretMaxAttackRange:F0})");
 
                 float maxR = desc.turretMaxAttackRange > 0 ? desc.turretMaxAttackRange : desc.turretSpaceAttackRange;
                 list.Add(new TurretRowSpec
@@ -546,10 +549,22 @@ namespace DSPCalculator.Bp
             BlueprintBuilding toBuilding,
             int toSlot,
             PrefabDesc targetDesc,
-            float yaw)
+            float yaw,
+            int fallbackHalfH = 1)
         {
-            float sx2 = toBuilding.localOffset_x + targetDesc.slotPoses[toSlot].position.x * 0.8f;
-            float sy2 = toBuilding.localOffset_y + targetDesc.slotPoses[toSlot].position.z * 0.8f;
+            float sx2;
+            float sy2;
+            if (toSlot >= 0 && targetDesc.slotPoses != null && toSlot < targetDesc.slotPoses.Length)
+            {
+                sx2 = toBuilding.localOffset_x + targetDesc.slotPoses[toSlot].position.x * 0.8f;
+                sy2 = toBuilding.localOffset_y + targetDesc.slotPoses[toSlot].position.z * 0.8f;
+            }
+            else
+            {
+                sx2 = toBuilding.localOffset_x;
+                sy2 = toBuilding.localOffset_y - fallbackHalfH;
+                toSlot = 0;
+            }
             float sy1 = fromBelt.localOffset_y;
             int dist = Math.Max(1, (int)Math.Round(Math.Abs(sy2 - sy1)));
 
