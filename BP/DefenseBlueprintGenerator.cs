@@ -27,19 +27,23 @@ namespace DSPCalculator.Bp
         public bool IncludeBAB = true;
         public bool IncludeSignalTower = true;
         public bool IncludeStorageBuffer = true;
+        public bool IncludeLogisticsDistributors = true; // Spinner-drone hats (2107) on Storage boxes & BABs
         public bool IncludeTeslaTowers = true;
         public bool IncludePLS = false;
     }
 
     /// <summary>
-    /// Generates a layered, range-optimized Dark Fog defense line blueprint:
-    ///   - Automatically sorts enabled turret rows Front (North, +Y) -> Back (South, -Y)
-    ///     by real LDB PrefabDesc attack ranges (shortest range in front, min-range AoE behind,
-    ///     long-range missiles & anti-space plasma in the back).
-    ///   - Places ammo belts protected BEHIND each ammo-fed turret row with Storage Mk.I buffers.
-    ///   - Auto-spaces Battlefield Analysis Bases (BAB) by repair radius, Signal Towers at front-center,
-    ///     and Tesla Towers so the entire defense line is powered and repaired.
-    ///   - Optionally attaches a Supply PLS configured to demand all required ammo types.
+    /// Generates a hardened, range-layered Dark Fog defense fortress:
+    ///   FRONT (North, +Y) -> BACK (South, -Y):
+    ///   1. Turret rows sorted by real LDB attack ranges (Laser/Gauss front -> Implosion mid -> Missile/Plasma back).
+    ///      Ammo belts run cleanly PROTECTED behind each ammo-fed turret row.
+    ///   2. Protected Rear Support Zone (behind ALL turrets):
+    ///      - Battlefield Analysis Bases (BAB) auto-spaced by repair drone radius + optional Logistics Distributor hat.
+    ///      - Signal Tower safely positioned behind the front line (extends Missile range without getting instantly sniped).
+    ///      - Tesla Towers safely tucked behind turrets so the power grid cannot be knocked out from the front.
+    ///      - Storage Mk.I Ammo Buffers in the protected rear row, feeding forward to each ammo belt,
+    ///        with optional Logistics Distributor (spinner drone) hats pre-configured to Demand each ammo type!
+    ///      - Optional Supply PLS behind the rear logistics row.
     /// </summary>
     public static class DefenseBlueprintGenerator
     {
@@ -53,12 +57,12 @@ namespace DSPCalculator.Bp
         public const int TeslaTowerId = 2201;
         public const int StorageMk1Id = 2101;
         public const int PLSId = 2103;
+        public const int LogisticsDistributorId = 2107;
 
         private class TurretRowSpec
         {
             public int ItemId;
             public int AmmoId; // 0 for energy-only (Laser)
-            public string Name;
             public float MinRange;
             public float MaxRange;
             public int HalfW;
@@ -68,11 +72,12 @@ namespace DSPCalculator.Bp
             public PrefabDesc Desc;
         }
 
-        private class AmmoLineTerminal
+        private class AmmoRowFeed
         {
             public int AmmoId;
             public int BeltY;
             public BlueprintBuilding LeftBelt;
+            public BlueprintBuilding InputStubBelt; // south entry belt of rear Storage box (if no distributor)
         }
 
         public static BlueprintData Generate(DefensePlanConfig cfg)
@@ -88,35 +93,19 @@ namespace DSPCalculator.Bp
             short beltModelIdx = (short)LDB.items.Select(beltItemId).prefabDesc.modelIndex;
 
             List<BlueprintBuilding> buildings = new List<BlueprintBuilding>();
-            List<AmmoLineTerminal> ammoTerminals = new List<AmmoLineTerminal>();
+            List<AmmoRowFeed> ammoRows = new List<AmmoRowFeed>();
 
             int lineWidth = Mathf.Clamp(cfg.LineWidth, 16, 120);
-            int leftMargin = cfg.IncludeStorageBuffer ? 6 : 2;
-            int turretsStartX = leftMargin;
+            // Reserve 1 vertical feed column per ammo-fed turret row on the protected left flank
+            int ammoRowCount = rows.Count(r => r.AmmoId > 0);
+            int leftFeedWidth = Math.Max(2, ammoRowCount * 2 + 2);
+            int turretsStartX = leftFeedWidth;
             int turretsEndX = turretsStartX + lineWidth;
 
-            // We build from FRONT (North, Y = 0) going BACKWARD (South, decreasing Y)
-            // so the front-most row always faces North (+Y) toward incoming Dark Fog waves.
+            // Build from FRONT (North, Y = 0) going BACKWARD (South, decreasing Y)
             int curY = 0;
 
-            // 1. Optional Signal Tower at Front-Center (extends Missile range & pulls Dark Fog aggro)
-            if (cfg.IncludeSignalTower && TryGetBuildingFootprint(SignalTowerId, out PrefabDesc sigDesc, out int sigHW, out int sigHH))
-            {
-                int sigY = curY - sigHH;
-                int spacing = 32;
-                int count = Math.Max(1, (lineWidth + spacing - 1) / spacing);
-                for (int i = 0; i < count; i++)
-                {
-                    int sx = turretsStartX + (int)Math.Round((i + 0.5) * lineWidth / count);
-                    AddStaticBuilding(buildings, SignalTowerId, sigDesc, sx, sigY, 0f);
-                }
-                curY = sigY - sigHH - 2;
-            }
-
-            // 2. Place Turret Rows sorted by attack range (shortest in front -> longest in back)
-            bool babPlaced = false;
-            int midRowIndex = Math.Max(0, (rows.Count - 1) / 2);
-
+            // 1. Armored Front -> Back Turret Rows (NO vulnerable Tesla/Storage exposed at the front!)
             for (int r = 0; r < rows.Count; r++)
             {
                 TurretRowSpec spec = rows[r];
@@ -134,10 +123,10 @@ namespace DSPCalculator.Bp
 
                 if (spec.AmmoId > 0 && rowTurrets.Count > 0)
                 {
-                    // Place ammo belt cleanly BEHIND (South of) this turret row
+                    // Protected ammo belt directly BEHIND (South of) this turret row
                     int beltY = turretY - spec.HalfH - 1;
-                    int beltStartX = cfg.IncludeStorageBuffer ? 0 : (turretXs[0] - 2);
-                    int beltEndX = turretXs[turretXs.Count - 1] + 1;
+                    int beltStartX = turretsStartX;
+                    int beltEndX = turretXs[turretXs.Count - 1];
 
                     Dictionary<int, BlueprintBuilding> beltByX = new Dictionary<int, BlueprintBuilding>();
                     BlueprintBuilding prev = null;
@@ -145,7 +134,7 @@ namespace DSPCalculator.Bp
 
                     for (int x = beltStartX; x <= beltEndX; x++)
                     {
-                        int icon = (x == beltStartX) ? spec.AmmoId : 0;
+                        int icon = (!cfg.IncludeStorageBuffer && x == beltStartX) ? spec.AmmoId : 0;
                         BlueprintBuilding node = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, x, beltY, 0f, 90f, icon);
                         if (prev != null)
                         {
@@ -160,7 +149,7 @@ namespace DSPCalculator.Bp
                         prev = node;
                     }
 
-                    // Connect each turret to the ammo belt via South-facing sorter
+                    // Connect each turret via South-facing sorter
                     bool hasSlotPoses = spec.Desc.slotPoses != null && spec.Desc.slotPoses.Length > 0 && spec.SouthSlot >= 0 && spec.SouthSlot < spec.Desc.slotPoses.Length;
                     int slotXOffset = hasSlotPoses ? (int)Math.Round(spec.Desc.slotPoses[spec.SouthSlot].position.x * 0.8f) : 0;
                     for (int i = 0; i < rowTurrets.Count; i++)
@@ -172,67 +161,317 @@ namespace DSPCalculator.Bp
                         }
                     }
 
-                    // Attach Storage Mk.I ammo buffer right beside the left end of the ammo belt (South of belt)
-                    int rowBottomY = beltY - 1;
-                    if (cfg.IncludeStorageBuffer && TryGetBuildingFootprint(StorageMk1Id, out PrefabDesc boxDesc, out int boxHW, out int boxHH))
-                    {
-                        int boxX = 2;
-                        int boxY = beltY - boxHH - 1;
-                        AddAmmoStorageBuffer(buildings, boxDesc, boxX, boxY, beltByX, sorterItemId);
-                        rowBottomY = Math.Min(rowBottomY, boxY - boxHH - 1);
-                    }
-
-                    ammoTerminals.Add(new AmmoLineTerminal
+                    ammoRows.Add(new AmmoRowFeed
                     {
                         AmmoId = spec.AmmoId,
                         BeltY = beltY,
                         LeftBelt = firstBelt
                     });
 
-                    curY = rowBottomY;
+                    curY = beltY - 2;
                 }
                 else
                 {
-                    // Energy-only row (Laser Turret): place Tesla Towers cleanly behind if enabled
-                    curY = turretY - spec.HalfH - 1;
-                }
-
-                // Insert Tesla Towers between rows to keep power coverage 100%
-                if (cfg.IncludeTeslaTowers && (r == 0 || r == rows.Count - 1))
-                {
-                    int teslaY = curY - 1;
-                    PlaceTeslaRow(buildings, turretsStartX + 2, turretsEndX - 2, teslaY, spacing: 14);
-                    curY = teslaY - 2;
-                }
-
-                // Insert Battlefield Analysis Base (BAB) row right behind the front/mid lines
-                // so its ~24m repair drone radius covers both front & back turret rows!
-                if (cfg.IncludeBAB && !babPlaced && r == midRowIndex)
-                {
-                    curY = PlaceBABRow(buildings, turretsStartX, turretsEndX, curY);
-                    babPlaced = true;
+                    curY = turretY - spec.HalfH - 2;
                 }
             }
 
-            if (cfg.IncludeBAB && !babPlaced)
+            // 2. Protected Rear Support Row (BEHIND ALL TURRETS!):
+            //    BABs + Signal Tower + Tesla Towers (safely shielded by the entire turret wall!)
+            int supportTopY = curY;
+
+            if (cfg.IncludeTeslaTowers)
             {
-                curY = PlaceBABRow(buildings, turretsStartX, turretsEndX, curY);
+                // Power line tucked safely behind the turret wall (14m radius reaches front & rear!)
+                int teslaY = curY - 1;
+                PlaceTeslaRow(buildings, turretsStartX + 2, turretsEndX - 2, teslaY, spacing: 14);
+                curY = teslaY - 2;
             }
 
-            // Ensure power coverage if no turret rows triggered Tesla placement
-            if (cfg.IncludeTeslaTowers && rows.Count == 0)
+            if (cfg.IncludeBAB || cfg.IncludeSignalTower)
             {
-                PlaceTeslaRow(buildings, turretsStartX + 2, turretsEndX - 2, curY - 1, spacing: 14);
-                curY -= 3;
+                curY = PlaceProtectedSupportRow(buildings, turretsStartX, turretsEndX, curY, cfg);
             }
 
-            // 3. Optional Supply PLS behind the defense line (auto-configured to demand all required ammo)
-            if (cfg.IncludePLS && ammoTerminals.Count > 0)
+            // 3. Protected Rear Ammo Logistics Row (Storage Mk.I + optional Logistics Distributor spinner hats!)
+            //    Placed safely behind the BABs, feeding forward along the left corridor into each ammo belt.
+            if (ammoRows.Count > 0 && (cfg.IncludeStorageBuffer || cfg.IncludeLogisticsDistributors))
             {
-                AttachSupplyPLS(buildings, ammoTerminals, beltItemId, beltModelIdx, curY);
+                curY = PlaceRearAmmoStorageRow(buildings, ammoRows, beltItemId, beltModelIdx, sorterItemId, curY, cfg);
+            }
+            else if (ammoRows.Count > 0 && cfg.IncludePLS)
+            {
+                // Route left ends down to rear for PLS if Storage is disabled
+                foreach (AmmoRowFeed ar in ammoRows) ar.InputStubBelt = ar.LeftBelt;
+            }
+
+            // 4. Second rear Tesla row if logistics/PLS is deep so rear boxes & distributors are powered too
+            if (cfg.IncludeTeslaTowers && (cfg.IncludeStorageBuffer || cfg.IncludeLogisticsDistributors || cfg.IncludePLS))
+            {
+                int rearTeslaY = curY - 1;
+                PlaceTeslaRow(buildings, 2, turretsEndX - 2, rearTeslaY, spacing: 14);
+                curY = rearTeslaY - 2;
+            }
+
+            // 5. Optional Supply PLS in the protected rear
+            if (cfg.IncludePLS && ammoRows.Count > 0)
+            {
+                AttachSupplyPLS(buildings, ammoRows, beltItemId, beltModelIdx, curY);
             }
 
             return FinalizeBlueprint(buildings, "DSPCalc_Defense");
+        }
+
+        private static int PlaceProtectedSupportRow(
+            List<BlueprintBuilding> buildings,
+            int startX,
+            int endX,
+            int curY,
+            DefensePlanConfig cfg)
+        {
+            int width = Math.Max(1, endX - startX);
+            int maxHalfH = 2;
+
+            PrefabDesc babDesc = null, sigDesc = null;
+            int babHW = 0, babHH = 0, sigHW = 0, sigHH = 0;
+            bool hasBab = cfg.IncludeBAB && TryGetBuildingFootprint(BABId, out babDesc, out babHW, out babHH);
+            bool hasSig = cfg.IncludeSignalTower && TryGetBuildingFootprint(SignalTowerId, out sigDesc, out sigHW, out sigHH);
+
+            if (!hasBab && !hasSig) return curY;
+
+            if (hasBab) maxHalfH = Math.Max(maxHalfH, babHH);
+            if (hasSig) maxHalfH = Math.Max(maxHalfH, sigHH);
+
+            int rowY = curY - maxHalfH;
+            int centerX = (startX + endX) / 2;
+
+            // Place Signal Tower at protected center behind turrets
+            if (hasSig)
+            {
+                AddStaticBuilding(buildings, SignalTowerId, sigDesc, centerX, rowY, 0f);
+            }
+
+            // Place BABs spaced every ~20 tiles, avoiding the Signal Tower center slot if present
+            if (hasBab)
+            {
+                int spacing = 20;
+                int count = Math.Max(1, (width + spacing - 1) / spacing);
+                if (hasSig && count == 1)
+                {
+                    // Place BAB cleanly to the left of the Signal Tower
+                    int bx = Math.Max(startX + babHW, centerX - babHW - sigHW - 2);
+                    BlueprintBuilding bab = AddStaticBuilding(buildings, BABId, babDesc, bx, rowY, 0f);
+                    if (cfg.IncludeLogisticsDistributors)
+                    {
+                        TryAddLogisticsDistributor(buildings, bab, babDesc, storageMode: 1, filterItemId: 0); // Supply loot
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        int bx = startX + (int)Math.Round((i + 0.5) * width / count);
+                        if (hasSig && Math.Abs(bx - centerX) < babHW + sigHW + 2)
+                        {
+                            bx = (bx <= centerX)
+                                ? Math.Max(startX + babHW, centerX - babHW - sigHW - 2)
+                                : Math.Min(endX - babHW, centerX + babHW + sigHW + 2);
+                        }
+                        BlueprintBuilding bab = AddStaticBuilding(buildings, BABId, babDesc, bx, rowY, 0f);
+                        if (cfg.IncludeLogisticsDistributors)
+                        {
+                            TryAddLogisticsDistributor(buildings, bab, babDesc, storageMode: 1, filterItemId: 0); // Supply loot
+                        }
+                    }
+                }
+            }
+
+            return rowY - maxHalfH - 2;
+        }
+
+        /// <summary>
+        /// Places all Storage Mk.I ammo buffers in a safe rear row behind the BABs.
+        /// Each box feeds forward along its own planar vertical belt column on the left flank
+        /// directly into its turret row's ammo belt. ZERO red sorters!
+        /// </summary>
+        private static int PlaceRearAmmoStorageRow(
+            List<BlueprintBuilding> buildings,
+            List<AmmoRowFeed> ammoRows,
+            int beltItemId,
+            short beltModelIdx,
+            int sorterItemId,
+            int curY,
+            DefensePlanConfig cfg)
+        {
+            if (!TryGetBuildingFootprint(StorageMk1Id, out PrefabDesc boxDesc, out int boxHW, out int boxHH))
+            {
+                return curY;
+            }
+
+            // Find exact ground-level North-center (output) and South-center (input) slots on Storage Mk.I
+            int northCenterSlot = FindGroundWallSlot(boxDesc, northFace: true);
+            int southCenterSlot = FindGroundWallSlot(boxDesc, northFace: false);
+
+            int boxY = curY - boxHH - 2;
+
+            // Sort ammoRows bottom-to-top by BeltY so rightmost box feeds lowest row -> 100% planar, zero crossings!
+            List<AmmoRowFeed> sorted = ammoRows.OrderBy(a => a.BeltY).ToList();
+
+            // Place boxes side-by-side at x = 2, 6, 10... (4 tiles apart for 3x3 boxes -> 1 empty tile between boxes)
+            // Assign rightmost feed column to lowest BeltY so vertical runs never cross horizontal runs!
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                AmmoRowFeed feed = sorted[i];
+                int boxX = 2 + (sorted.Count - 1 - i) * 4;
+                int laneX = 1 + (sorted.Count - 1 - i) * 2; // planar vertical column on the left flank
+
+                BlueprintBuilding box = AddStaticBuilding(buildings, StorageMk1Id, boxDesc, boxX, boxY, 0f);
+
+                // Snap Logistics Distributor (spinner drone hat, 2107) on top of Storage Mk.I in Demand mode!
+                if (cfg.IncludeLogisticsDistributors)
+                {
+                    TryAddLogisticsDistributor(buildings, box, boxDesc, storageMode: 2, filterItemId: feed.AmmoId);
+                }
+
+                // Output belt leaving North wall of Storage box (1 tile North of box wall: boxY + boxHH + 1)
+                int outBeltY = boxY + boxHH + 1;
+                int outSlotX = boxX + (northCenterSlot >= 0 ? (int)Math.Round(boxDesc.slotPoses[northCenterSlot].position.x * 0.8f) : 0);
+
+                BlueprintBuilding outStart = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, outSlotX, outBeltY, 0f, 0f, 0);
+                AddSorterFromBuilding(buildings, sorterItemId, box, northCenterSlot, outStart, boxDesc, yaw: 0f);
+
+                // Route cleanly from (outSlotX, outBeltY) -> jog left to laneX -> straight North to feed.BeltY -> East into feed.LeftBelt
+                BlueprintBuilding prev = outStart;
+                int curX = outSlotX;
+                int jogY = outBeltY + i; // stagger horizontal jogs so boxes never cross each other!
+
+                for (int y = outBeltY + 1; y <= jogY; y++)
+                {
+                    BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, curX, y, 0f, 0f, 0);
+                    prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                }
+
+                if (laneX != curX)
+                {
+                    int stepX = laneX > curX ? 1 : -1;
+                    float hYaw = stepX > 0 ? 90f : 270f;
+                    for (int x = curX + stepX; x != laneX + stepX; x += stepX)
+                    {
+                        BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, x, jogY, 0f, hYaw, 0);
+                        prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                    }
+                    curX = laneX;
+                }
+
+                for (int y = jogY + 1; y <= feed.BeltY; y++)
+                {
+                    BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, curX, y, 0f, (y == feed.BeltY ? 90f : 0f), 0);
+                    prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                }
+
+                int targetX = (int)Math.Round(feed.LeftBelt.localOffset_x);
+                for (int x = curX + 1; x < targetX; x++)
+                {
+                    BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, x, feed.BeltY, 0f, 90f, 0);
+                    prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                }
+
+                prev.outputObj = feed.LeftBelt;
+                prev.outputToSlot = 1;
+
+                // If NOT using Logistics Distributors (or if PLS is also attached), add a clean South input stub + sorter
+                if (!cfg.IncludeLogisticsDistributors || cfg.IncludePLS)
+                {
+                    int inBeltY = boxY - boxHH - 1;
+                    int inSlotX = boxX + (southCenterSlot >= 0 ? (int)Math.Round(boxDesc.slotPoses[southCenterSlot].position.x * 0.8f) : 0);
+
+                    BlueprintBuilding stub0 = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, inSlotX, inBeltY - 2, 0f, 0f, feed.AmmoId);
+                    BlueprintBuilding stub1 = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, inSlotX, inBeltY - 1, 0f, 0f, 0);
+                    BlueprintBuilding stub2 = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, inSlotX, inBeltY, 0f, 0f, 0);
+                    stub0.outputObj = stub1; stub0.outputToSlot = 1;
+                    stub1.outputObj = stub2; stub1.outputToSlot = 1;
+
+                    AddSorterToBuilding(buildings, sorterItemId, stub2, box, southCenterSlot, boxDesc, yaw: 0f, fallbackHalfH: boxHH);
+                    feed.InputStubBelt = stub0;
+                }
+            }
+
+            return boxY - boxHH - 4;
+        }
+
+        private static void TryAddLogisticsDistributor(
+            List<BlueprintBuilding> buildings,
+            BlueprintBuilding baseBuilding,
+            PrefabDesc baseDesc,
+            int storageMode, // 1 = Supply, 2 = Demand
+            int filterItemId)
+        {
+            ItemProto distItem = LDB.items.Select(LogisticsDistributorId);
+            PrefabDesc distDesc = distItem?.prefabDesc;
+            if (distItem == null || distDesc == null) return;
+
+            // Compute mount Z from base building's lapJoint height (Storage Mk.I = 2.667m -> 2.0f, BAB = ~4.0f)
+            float zOffset = 2f;
+            if (baseDesc != null && baseDesc.lapJoint.y > 0.5f)
+            {
+                zOffset = (float)Math.Round(baseDesc.lapJoint.y / 1.3333333f, 2);
+            }
+            else if (baseBuilding.itemId == BABId)
+            {
+                zOffset = 4f;
+            }
+
+            int[] prm = new int[128];
+            prm[0] = 0; // EPlayerDeliveryMode.None
+            prm[1] = storageMode; // 1 = Supply, 2 = Demand
+            prm[2] = distDesc.workEnergyPerTick > 0 ? (int)distDesc.workEnergyPerTick : 30000;
+            prm[3] = 1; // courierAutoReplenish = true
+
+            BlueprintBuilding dist = new BlueprintBuilding
+            {
+                index = buildings.Count,
+                areaIndex = 0,
+                localOffset_x = baseBuilding.localOffset_x,
+                localOffset_y = baseBuilding.localOffset_y,
+                localOffset_z = zOffset,
+                localOffset_x2 = baseBuilding.localOffset_x,
+                localOffset_y2 = baseBuilding.localOffset_y,
+                localOffset_z2 = zOffset,
+                yaw = 0f,
+                yaw2 = 0f,
+                inputObj = baseBuilding,
+                inputFromSlot = 15,
+                inputToSlot = 0,
+                itemId = LogisticsDistributorId,
+                modelIndex = (short)distDesc.modelIndex,
+                filterId = filterItemId,
+                parameters = prm
+            };
+            buildings.Add(dist);
+        }
+
+        private static int FindGroundWallSlot(PrefabDesc desc, bool northFace)
+        {
+            if (desc == null || desc.slotPoses == null || desc.slotPoses.Length == 0) return -1;
+
+            int bestSlot = -1;
+            float bestScore = float.MaxValue;
+            for (int s = 0; s < desc.slotPoses.Length; s++)
+            {
+                Vector3 p = desc.slotPoses[s].position;
+                // Strictly ground-level wall slots (ignore upper stack slots where p.y > 0.5)
+                if (Math.Abs(p.y) > 0.5f) continue;
+                if (northFace && p.z < 0.4f) continue;
+                if (!northFace && p.z > -0.4f) continue;
+
+                float score = Math.Abs(p.x);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestSlot = s;
+                }
+            }
+            return bestSlot;
         }
 
         private static List<TurretRowSpec> BuildRangeSortedRows(DefensePlanConfig cfg)
@@ -244,31 +483,13 @@ namespace DSPCalculator.Bp
                 if (!enabled) return;
                 if (!TryGetBuildingFootprint(itemId, out PrefabDesc desc, out int hw, out int hh)) return;
 
-                int southSlot = -1;
-                if (ammoId > 0 && desc.slotPoses != null && desc.slotPoses.Length > 0)
-                {
-                    float bestScore = float.MaxValue;
-                    for (int s = 0; s < desc.slotPoses.Length; s++)
-                    {
-                        Vector3 p = desc.slotPoses[s].position;
-                        // Prefer South-facing (z < 0) slot closest to center X
-                        float score = (p.z < -0.1f ? 0f : 100f) + Math.Abs(p.x);
-                        if (score < bestScore)
-                        {
-                            bestScore = score;
-                            southSlot = s;
-                        }
-                    }
-                }
-                DSPCalculatorPlugin.logger?.LogInfo(
-                    $"Defense turret {itemId}: slotPoses={(desc.slotPoses?.Length ?? 0)}, portPoses={(desc.portPoses?.Length ?? 0)}, half=({hw},{hh}), range=({desc.turretMinAttackRange:F0}-{desc.turretMaxAttackRange:F0})");
-
+                int southSlot = ammoId > 0 ? FindGroundWallSlot(desc, northFace: false) : -1;
                 float maxR = desc.turretMaxAttackRange > 0 ? desc.turretMaxAttackRange : desc.turretSpaceAttackRange;
+
                 list.Add(new TurretRowSpec
                 {
                     ItemId = itemId,
                     AmmoId = ammoId,
-                    Name = LDB.items.Select(itemId)?.name ?? itemId.ToString(),
                     MinRange = desc.turretMinAttackRange,
                     MaxRange = maxR,
                     HalfW = hw,
@@ -285,7 +506,7 @@ namespace DSPCalculator.Bp
             TryAdd(cfg.UseMissile, MissileId, cfg.MissileAmmoId);
             TryAdd(cfg.UsePlasma, PlasmaId, cfg.PlasmaAmmoId);
 
-            // Sort shortest max-range first (Front line) -> longest max-range last (Back line)
+            // Shortest max-range in front (North) -> longest max-range in back (South)
             return list
                 .OrderBy(r => r.MaxRange)
                 .ThenBy(r => r.MinRange)
@@ -311,28 +532,6 @@ namespace DSPCalculator.Bp
             return true;
         }
 
-        private static int PlaceBABRow(List<BlueprintBuilding> buildings, int startX, int endX, int curY)
-        {
-            if (!TryGetBuildingFootprint(BABId, out PrefabDesc babDesc, out int hw, out int hh))
-            {
-                return curY;
-            }
-
-            int babY = curY - hh - 1;
-            int width = Math.Max(1, endX - startX);
-            // BAB repair drone coverage radius is ~24m (~19 grid tiles), space every 20 tiles for overlapping coverage
-            int spacing = 20;
-            int count = Math.Max(1, (width + spacing - 1) / spacing);
-
-            for (int i = 0; i < count; i++)
-            {
-                int bx = startX + (int)Math.Round((i + 0.5) * width / count);
-                AddStaticBuilding(buildings, BABId, babDesc, bx, babY, 0f);
-            }
-
-            return babY - hh - 2;
-        }
-
         private static void PlaceTeslaRow(List<BlueprintBuilding> buildings, int startX, int endX, int y, int spacing)
         {
             ItemProto tesla = LDB.items.Select(TeslaTowerId);
@@ -348,46 +547,9 @@ namespace DSPCalculator.Bp
             }
         }
 
-        private static void AddAmmoStorageBuffer(
-            List<BlueprintBuilding> buildings,
-            PrefabDesc boxDesc,
-            int boxX,
-            int boxY,
-            Dictionary<int, BlueprintBuilding> beltByX,
-            int sorterItemId)
-        {
-            BlueprintBuilding box = AddStaticBuilding(buildings, StorageMk1Id, boxDesc, boxX, boxY, 0f);
-            if (boxDesc.slotPoses == null || boxDesc.slotPoses.Length == 0) return;
-
-            // Find North-facing slots (z > 0.2) to connect with the ammo belt directly North of the box
-            List<int> northSlots = new List<int>();
-            for (int s = 0; s < boxDesc.slotPoses.Length; s++)
-            {
-                if (boxDesc.slotPoses[s].position.z > 0.2f)
-                    northSlots.Add(s);
-            }
-            if (northSlots.Count < 2) return;
-            northSlots.Sort((a, b) => boxDesc.slotPoses[a].position.x.CompareTo(boxDesc.slotPoses[b].position.x));
-
-            int inSlot = northSlots[0];
-            int outSlot = northSlots[northSlots.Count - 1];
-
-            int inX = boxX + (int)Math.Round(boxDesc.slotPoses[inSlot].position.x * 0.8f);
-            int outX = boxX + (int)Math.Round(boxDesc.slotPoses[outSlot].position.x * 0.8f);
-
-            if (beltByX.TryGetValue(inX, out BlueprintBuilding inBelt))
-            {
-                AddSorterToBuilding(buildings, sorterItemId, inBelt, box, inSlot, boxDesc, yaw: 180f);
-            }
-            if (beltByX.TryGetValue(outX, out BlueprintBuilding outBelt))
-            {
-                AddSorterFromBuilding(buildings, sorterItemId, box, outSlot, outBelt, boxDesc, yaw: 0f);
-            }
-        }
-
         private static void AttachSupplyPLS(
             List<BlueprintBuilding> buildings,
-            List<AmmoLineTerminal> terminals,
+            List<AmmoRowFeed> feeds,
             int beltItemId,
             short beltModelIdx,
             int curY)
@@ -396,11 +558,13 @@ namespace DSPCalculator.Bp
             PrefabDesc plsDesc = plsItem?.prefabDesc;
             if (plsItem == null || plsDesc == null || plsDesc.portPoses == null) return;
 
-            // Deduplicate ammo types (up to 4 storage kinds per PLS)
-            List<int> uniqueAmmos = terminals.Select(t => t.AmmoId).Distinct().Take(BpDB.PLSMaxStorageKinds).ToList();
+            List<AmmoRowFeed> activeFeeds = feeds.Where(f => f.InputStubBelt != null).ToList();
+            if (activeFeeds.Count == 0) return;
 
-            int plsX = -6;
-            int plsY = curY - 4;
+            List<int> uniqueAmmos = activeFeeds.Select(t => t.AmmoId).Distinct().Take(BpDB.PLSMaxStorageKinds).ToList();
+
+            int plsX = 6;
+            int plsY = curY - 6;
 
             BlueprintBuilding pls = new BlueprintBuilding
             {
@@ -436,7 +600,6 @@ namespace DSPCalculator.Bp
             }
             buildings.Add(pls);
 
-            // Pick North-facing ports on PLS (z > 1.5) sorted left-to-right
             List<int> northSlots = new List<int>();
             for (int s = 0; s < plsDesc.portPoses.Length; s++)
             {
@@ -444,47 +607,51 @@ namespace DSPCalculator.Bp
             }
             northSlots.Sort((a, b) => plsDesc.portPoses[a].position.x.CompareTo(plsDesc.portPoses[b].position.x));
 
-            // Sort terminals bottom-to-top so inner lanes don't cross outer lanes
-            List<AmmoLineTerminal> sortedTerms = terminals.OrderBy(t => t.BeltY).ToList();
-            for (int i = 0; i < sortedTerms.Count && i < northSlots.Count; i++)
-            {
-                AmmoLineTerminal term = sortedTerms[i];
-                if (!storageIdxByAmmo.TryGetValue(term.AmmoId, out int sIdx)) continue;
+            activeFeeds.Sort((a, b) => a.InputStubBelt.localOffset_x.CompareTo(b.InputStubBelt.localOffset_x));
 
-                // Rightmost PLS port goes to bottom-most ammo row -> planar, zero crossings!
-                int slot = northSlots[northSlots.Count - 1 - i];
-                pls.parameters[192 + slot * 4] = 1; // output from PLS
+            for (int i = 0; i < activeFeeds.Count && i < northSlots.Count; i++)
+            {
+                AmmoRowFeed feed = activeFeeds[i];
+                if (!storageIdxByAmmo.TryGetValue(feed.AmmoId, out int sIdx)) continue;
+
+                int slot = northSlots[i];
+                pls.parameters[192 + slot * 4] = 1;
                 pls.parameters[192 + slot * 4 + 1] = sIdx + 1;
 
                 float px = plsX + plsDesc.portPoses[slot].position.x * 0.8f;
                 float py = plsY + plsDesc.portPoses[slot].position.z * 0.8f;
-                int laneX = (int)Math.Round(px);
+                int startX = (int)Math.Round(px);
                 int startY = (int)Math.Ceiling(py + 0.01f);
-                int targetX = (int)Math.Round(term.LeftBelt.localOffset_x);
+                int targetX = (int)Math.Round(feed.InputStubBelt.localOffset_x);
+                int targetY = (int)Math.Round(feed.InputStubBelt.localOffset_y);
+                int jogY = startY + i;
 
-                // Vertical run North from PLS port to term.BeltY, then East into term.LeftBelt
-                BlueprintBuilding portBelt = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, px, py, 0f, 0f, term.AmmoId);
+                BlueprintBuilding portBelt = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, px, py, 0f, 0f, feed.AmmoId);
                 portBelt.inputObj = pls;
                 portBelt.inputFromSlot = slot;
                 BlueprintBuilding prev = portBelt;
 
-                for (int y = startY; y <= term.BeltY; y++)
+                for (int y = startY; y <= jogY; y++)
                 {
-                    BlueprintBuilding node = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, laneX, y, 0f, (y == term.BeltY ? 90f : 0f), 0);
-                    prev.outputObj = node;
-                    prev.outputToSlot = 1;
-                    prev = node;
+                    BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, startX, y, 0f, 0f, 0);
+                    prev.outputObj = n; prev.outputToSlot = 1; prev = n;
                 }
-
-                for (int x = laneX + 1; x < targetX; x++)
+                if (targetX != startX)
                 {
-                    BlueprintBuilding node = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, x, term.BeltY, 0f, 90f, 0);
-                    prev.outputObj = node;
-                    prev.outputToSlot = 1;
-                    prev = node;
+                    int stepX = targetX > startX ? 1 : -1;
+                    float hYaw = stepX > 0 ? 90f : 270f;
+                    for (int x = startX + stepX; x != targetX + stepX; x += stepX)
+                    {
+                        BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, x, jogY, 0f, hYaw, 0);
+                        prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                    }
                 }
-
-                prev.outputObj = term.LeftBelt;
+                for (int y = jogY + 1; y < targetY; y++)
+                {
+                    BlueprintBuilding n = CreateBeltNode(buildings, (short)beltItemId, beltModelIdx, targetX, y, 0f, 0f, 0);
+                    prev.outputObj = n; prev.outputToSlot = 1; prev = n;
+                }
+                prev.outputObj = feed.InputStubBelt;
                 prev.outputToSlot = 1;
             }
         }
@@ -601,8 +768,12 @@ namespace DSPCalculator.Bp
             PrefabDesc sourceDesc,
             float yaw)
         {
-            float sx1 = fromBuilding.localOffset_x + sourceDesc.slotPoses[fromSlot].position.x * 0.8f;
-            float sy1 = fromBuilding.localOffset_y + sourceDesc.slotPoses[fromSlot].position.z * 0.8f;
+            float sx1 = (fromSlot >= 0 && sourceDesc.slotPoses != null && fromSlot < sourceDesc.slotPoses.Length)
+                ? fromBuilding.localOffset_x + sourceDesc.slotPoses[fromSlot].position.x * 0.8f
+                : fromBuilding.localOffset_x;
+            float sy1 = (fromSlot >= 0 && sourceDesc.slotPoses != null && fromSlot < sourceDesc.slotPoses.Length)
+                ? fromBuilding.localOffset_y + sourceDesc.slotPoses[fromSlot].position.z * 0.8f
+                : fromBuilding.localOffset_y + 1f;
             float sy2 = toBelt.localOffset_y;
             int dist = Math.Max(1, (int)Math.Round(Math.Abs(sy2 - sy1)));
 
@@ -619,7 +790,7 @@ namespace DSPCalculator.Bp
                 yaw = yaw,
                 yaw2 = yaw,
                 inputToSlot = 1,
-                inputFromSlot = fromSlot,
+                inputFromSlot = fromSlot >= 0 ? fromSlot : 0,
                 outputToSlot = -1,
                 inputObj = fromBuilding,
                 outputObj = toBelt,

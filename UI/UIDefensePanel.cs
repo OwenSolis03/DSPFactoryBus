@@ -12,7 +12,7 @@ namespace DSPCalculator.UI
     public static class UIDefensePanel
     {
         public static bool IsOpen = false;
-        private static Rect _windowRect = new Rect(140, 120, 420, 460);
+        private static Rect _windowRect = new Rect(140, 120, 440, 490);
         private static readonly DefensePlanConfig _cfg = new DefensePlanConfig();
         private static UICalcWindow _callerWindow;
 
@@ -56,11 +56,12 @@ namespace DSPCalculator.UI
             DrawTurretAmmoRow(ref _cfg.UsePlasma, "Plasma (~80m)", ref _cfg.PlasmaAmmoId, PlasmaAmmos);
 
             GUILayout.Space(8);
-            GUILayout.Label("Support & Logistics:");
-            _cfg.IncludeBAB = GUILayout.Toggle(_cfg.IncludeBAB, " Battlefield Analysis Base (BAB, auto-spaced repair)");
-            _cfg.IncludeSignalTower = GUILayout.Toggle(_cfg.IncludeSignalTower, " Signal Tower (front-center Missile boost)");
-            _cfg.IncludeStorageBuffer = GUILayout.Toggle(_cfg.IncludeStorageBuffer, " Storage Mk.I Ammo Buffers (per ammo belt)");
-            _cfg.IncludeTeslaTowers = GUILayout.Toggle(_cfg.IncludeTeslaTowers, " Tesla Towers (auto-spaced power grid)");
+            GUILayout.Label("Support & Protected Rear Logistics:");
+            _cfg.IncludeBAB = GUILayout.Toggle(_cfg.IncludeBAB, " Battlefield Analysis Base (BAB, protected behind turrets)");
+            _cfg.IncludeSignalTower = GUILayout.Toggle(_cfg.IncludeSignalTower, " Signal Tower (protected center, Missile range boost)");
+            _cfg.IncludeStorageBuffer = GUILayout.Toggle(_cfg.IncludeStorageBuffer, " Rear Storage Mk.I Ammo Buffers (protected behind BABs)");
+            _cfg.IncludeLogisticsDistributors = GUILayout.Toggle(_cfg.IncludeLogisticsDistributors, " Logistics Distributors (Spinner Bots on Boxes & BABs)");
+            _cfg.IncludeTeslaTowers = GUILayout.Toggle(_cfg.IncludeTeslaTowers, " Tesla Towers (protected rear power grid)");
             _cfg.IncludePLS = GUILayout.Toggle(_cfg.IncludePLS, " Attach Supply PLS (auto-demands selected ammo)");
 
             GUILayout.Space(12);
