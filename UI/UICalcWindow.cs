@@ -521,6 +521,22 @@ namespace DSPCalculator.UI
             researchHashButtonObj.GetComponent<UIButton>().tips.width = 250;
             researchHashButtonObj.GetComponent<Button>().navigation = nvg;
 
+            // Defense Line Builder button (Dark Fog turrets + BAB + Signal Tower + Ammo Buffers)
+            GameObject defenseBtnObj = GameObject.Instantiate(UICalcWindow.iconObj_ButtonTip, targetProductTextObj.transform);
+            defenseBtnObj.name = "defense-line-builder";
+            defenseBtnObj.transform.localScale = Vector3.one;
+            defenseBtnObj.GetComponent<RectTransform>().anchoredPosition3D = new Vector3(216, 0, 0);
+            defenseBtnObj.GetComponent<RectTransform>().sizeDelta = new Vector2(20, 20);
+            Sprite defenseBtnSprite = LDB.items.Select(DefenseBlueprintGenerator.GaussId)?.iconSprite ?? oreSprite;
+            defenseBtnObj.GetComponent<Image>().sprite = defenseBtnSprite;
+            defenseBtnObj.GetComponent<UIButton>().onClick += (x) => { UIDefensePanel.Toggle(this); };
+            defenseBtnObj.GetComponent<UIButton>().tips.tipTitle = "Defense Line Builder (Dark Fog)";
+            defenseBtnObj.GetComponent<UIButton>().tips.tipText =
+                "Open the <color=#FD965EC0>Defense Line Builder</color> to generate range-layered turret batteries (Laser, Gauss, Implosion, Missile, Plasma) with BAB repair coverage, Signal Towers, Storage ammo buffers, Tesla power grid, and optional Supply PLS.";
+            defenseBtnObj.GetComponent<UIButton>().tips.corner = 3;
+            defenseBtnObj.GetComponent<UIButton>().tips.width = 260;
+            defenseBtnObj.GetComponent<Button>().navigation = nvg;
+
 
             // 目标产物图标
             GameObject oriItemIconObj = GameObject.Find("UI Root/Overlay Canvas/In Game/Windows/Station Window/storage-box-0/storage-icon-empty");

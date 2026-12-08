@@ -131,6 +131,11 @@ namespace DSPCalculator
             }
         }
 
+        public void OnGUI()
+        {
+            UIDefensePanel.OnGUI();
+        }
+
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(ProtoSet<ItemProto>), "Select")]
@@ -156,6 +161,11 @@ namespace DSPCalculator
         [HarmonyPatch(typeof(GameMain), "LateUpdate")]
         public static bool EscLogicBlocker()
         {
+            if (UIDefensePanel.IsOpen && (VFInput.escKey.onDown || VFInput.escape))
+            {
+                UIDefensePanel.IsOpen = false;
+                return true;
+            }
             if(WindowsManager.hasOpenedWindow)
             {
                 bool flag = !VFInput._godModeMechaMove;
